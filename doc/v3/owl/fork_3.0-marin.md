@@ -11,10 +11,16 @@ differently from upstream; [the behaviour specification](specification.md)
 states the contract (reactivity, proxies, validation, plugins, registries,
 rendering, events and templates), each rule naming its test.
 
-The fork also adapts selected changes through upstream `d2c0fa9e`:
-`useImmediateEffect`, awaitable `asyncComputed.refresh()`, collection schemas,
-ordered portals and devtools name copying. Its compatibility hooks, `t-slot`,
-`status()` and `Plugin.__owl__` remain supported. A failed effect's first run
+The fork also adapts selected changes through upstream `7a20b15e`
+(`[REL] v3.0.0-beta.1`): `useImmediateEffect`, awaitable
+`asyncComputed.refresh()`, collection schemas, ordered portals, devtools name
+copying, `signal.trigger` of a computed, and a render loop check that renders
+from separate tasks waiting for a frame (a hidden tab) do not trip. The other
+runtime fixes of `v3.0.0-alpha.50` and `v3.0.0-beta.1` (an index write growing
+an array, notifying after a computation throws, a select's value set after its
+child options, an effect disposed while it runs) the fork had made already.
+Its compatibility hooks, `t-slot`, `status()` and `Plugin.__owl__` remain
+supported. A failed effect's first run
 is disposed even when it has an owner; a self-writing `useOnChange` keeps the
 dependency values its callback read, without an eager reread after the callback.
 These remain deliberate differences from current upstream.

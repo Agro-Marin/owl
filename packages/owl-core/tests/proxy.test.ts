@@ -624,6 +624,21 @@ describe("writes", () => {
     expect(notifiedKeys(() => list.push(3)).filter((key) => key === "length")).toEqual(["length"]);
     expect(notifiedKeys(() => (list.length = 3))).toEqual([]);
   });
+
+  test("a push notifies the length when an immediate reader of the new index throws", () => {
+    const list = proxy([1, 2]);
+    const lengths: number[] = [];
+    immediateEffect(() => {
+      lengths.push(list.length);
+    });
+    immediateEffect(() => {
+      if (list[2] === 3) {
+        throw new Error("boom");
+      }
+    });
+    expect(() => list.push(3)).toThrow("boom");
+    expect(lengths).toEqual([2, 3]);
+  });
 });
 
 describe("collections", () => {

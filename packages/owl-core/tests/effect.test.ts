@@ -854,6 +854,29 @@ describe("effect", () => {
       await waitSchedulerThenMicroTick();
       expectSpy(spy, 2, { args: [1, 0] });
     });
+
+    test("a child effect that disposes its parent while it runs stays disposed, and its cleanup runs", async () => {
+      const open = signal(false);
+      const value = signal(0);
+      const steps: string[] = [];
+      const disposeParent = effect(() => {
+        effect(() => {
+          if (!open()) {
+            return undefined;
+          }
+          disposeParent();
+          steps.push(`child read ${value()}`);
+          return () => steps.push("child cleanup");
+        });
+      });
+      open.set(true);
+      await waitSchedulerThenMicroTick();
+      expect(steps).toEqual(["child read 0", "child cleanup"]);
+
+      value.set(1);
+      await waitSchedulerThenMicroTick();
+      expect(steps).toEqual(["child read 0", "child cleanup"]);
+    });
   });
 });
 

@@ -126,6 +126,8 @@ This page states the behaviour OWL guarantees, from reactivity and proxies to re
   `[test: packages/owl-core/tests/effect.test.ts › an effect that disposes itself and then throws keeps its error when dropping a source throws]`
 - **Cleanup functions only**: an effect keeps what its run returns as its cleanup only when it is a function.
   `[test: packages/owl-core/tests/effect.test.ts › an effect keeps what it returns only when it is a cleanup function]`
+- **By its child**: an effect disposed by a child effect while the child runs stays disposed with the child, and the cleanup that run returns is called.
+  `[test: packages/owl-core/tests/effect.test.ts › a child effect that disposes its parent while it runs stays disposed, and its cleanup runs]`
 
 ### Manual invalidation
 
@@ -206,6 +208,8 @@ This page states the behaviour OWL guarantees, from reactivity and proxies to re
 - **An index past the end**: an index written past the end of an array behind its own Proxy notifies its length, also through a shallow proxy.
   `[test: packages/owl-core/tests/specification.test.ts › an index written past the end of an array behind its own Proxy notifies its length]`
   `[test: packages/owl-core/tests/foreign_proxy.test.ts › a shallow signal of it notifies an index written past the end once and hands out items as stored]`
+- **A push whose immediate reader throws**: a push notifies the length, also when an immediate reader of the new index throws.
+  `[test: packages/owl-core/tests/proxy.test.ts › a push notifies the length when an immediate reader of the new index throws]`
 
 ### Collections
 
