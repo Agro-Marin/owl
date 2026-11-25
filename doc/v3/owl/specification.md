@@ -127,6 +127,14 @@ This page states the behaviour OWL guarantees, from reactivity and proxies to re
 - **Cleanup functions only**: an effect keeps what its run returns as its cleanup only when it is a function.
   `[test: packages/owl-core/tests/effect.test.ts › an effect keeps what it returns only when it is a cleanup function]`
 
+### Manual invalidation
+
+- **`signal.trigger` of a computed**: `signal.trigger` given a computed invalidates it as a write to one of its sources does: it recomputes at its next read, and its readers (immediate ones in the trigger) run again only when the new value differs by its `equals`.
+  `[test: packages/owl-core/tests/computed.test.ts › recomputes a computed and re-runs its readers when the value changed]`
+  `[test: packages/owl-core/tests/computed.test.ts › readers do not re-run when the recomputed value is equal]`
+  `[test: packages/owl-core/tests/computed.test.ts › an unobserved computed recomputes on its next read]`
+  `[test: packages/owl-core/tests/computed.test.ts › an immediate reader runs in the trigger when the value changed]`
+
 ### Selectors
 
 - **One batch per change**: a selector notifies the readers of the previous and of the new key in one batch, so an immediate reader of both runs once.

@@ -484,6 +484,21 @@ export function onWriteAtom(atom: Atom, comparable: boolean = false) {
   rethrow(errors);
 }
 
+// What a getter reads that nothing tracks (Date.now(), storage) is told by
+// hand: the computed is notified as through a write to one of its sources.
+export function invalidateComputation(computation: ComputationAtom) {
+  const source = createAtom(undefined, "trigger");
+  source.subs = source.subsTail = new Link(
+    source,
+    computation,
+    computation.version,
+    undefined,
+    undefined,
+    undefined
+  );
+  onWriteAtom(source);
+}
+
 let batchDepth = 0;
 
 export function batch<T>(fn: () => T): T {

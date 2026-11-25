@@ -67,10 +67,10 @@ describe.each(["@odoo/owl", "@odoo/owl/runtime"])("%s", (entry) => {
 // A build over its budget fails; one more than 2 % under it fails too, so a
 // saving is written down here and a later regression cannot spend it unseen.
 const SIZE_BUDGETS: [string, string, number][] = [
-  ["everything", `export * from "@odoo/owl";`, 61353],
-  ["the runtime", `export * from "@odoo/owl/runtime";`, 41936],
+  ["everything", `export * from "@odoo/owl";`, 61407],
+  ["the runtime", `export * from "@odoo/owl/runtime";`, 41985],
   ["the compiler", `import "@odoo/owl/compiler";`, 19954],
-  ["signal alone", `import { signal } from "@odoo/owl/runtime"; console.log(signal);`, 7766],
+  ["signal alone", `import { signal } from "@odoo/owl/runtime"; console.log(signal);`, 7813],
 ];
 
 test.each(SIZE_BUDGETS)("%s stays within its size budget", async (_, code, budget) => {

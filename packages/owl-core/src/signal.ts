@@ -1,11 +1,14 @@
 import { OwlError } from "./owl_error";
 import {
   atomSymbol,
+  ComputationAtom,
   createAtom,
   Equals,
+  invalidateComputation,
   onReadAtom,
   onWriteAtom,
   ReactiveValue,
+  ReadonlyReactiveValue,
   toEqualsFn,
 } from "./computations";
 import { proxifyTarget } from "./proxy";
@@ -50,11 +53,15 @@ function shallowProxy<T extends object>(value: T): T {
   return proxifyTarget(value, true);
 }
 
-function triggerSignal(signal: Signal<any>): void {
-  if (typeof signal !== "function" || (signal as any)[atomSymbol]?.type !== "signal") {
-    throw new OwlError(`Value is not a signal (${signal})`);
+function triggerSignal(value: ReadonlyReactiveValue<any>): void {
+  const atom = typeof value === "function" ? (value as any)[atomSymbol] : undefined;
+  if (atom?.type === "signal") {
+    onWriteAtom(atom);
+  } else if (atom?.isDerived) {
+    invalidateComputation(atom as ComputationAtom);
+  } else {
+    throw new OwlError(`Value is not a signal or a computed (${value})`);
   }
-  onWriteAtom((signal as any)[atomSymbol]);
 }
 
 function signalRef(): Signal<HTMLElement | null>;
