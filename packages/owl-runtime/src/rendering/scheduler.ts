@@ -11,6 +11,14 @@ function captureAnimationFrame(): Window["requestAnimationFrame"] {
 
 const requestAnimationFrame = /* @__PURE__ */ captureAnimationFrame();
 
+function captureTimeout(): typeof globalThis.setTimeout {
+  return globalThis.setTimeout.bind(globalThis);
+}
+
+// captured when the module is evaluated, as requestAnimationFrame is, before
+// a test framework can mock the timers and hold the recycle count reset back
+const timeout = /* @__PURE__ */ captureTimeout();
+
 const delayedIn = new WeakMap<Fiber, Scheduler>();
 
 export function forgetDelayed(fiber: Fiber) {
@@ -33,6 +41,8 @@ export class Scheduler {
   frame: number = 0;
   delayedRenders: Fiber[] = [];
   processing = false;
+  recycled: Fiber[] = [];
+  resetPending = false;
 
   constructor() {
     this.requestAnimationFrame = Scheduler.requestAnimationFrame;
@@ -52,6 +62,46 @@ export class Scheduler {
   delay(fiber: Fiber) {
     this.delayedRenders.push(fiber);
     delayedIn.set(fiber, this);
+  }
+
+  // A render loop recycles a fiber from microtasks only, so the timeout set
+  // here cannot run while it spins. Renders coming from separate tasks while
+  // no frame commits (a hidden tab runs timers but no animation frame) let it
+  // run in between, and it resets the count of a fiber whose pass is rendered.
+  trackRecycle(fiber: Fiber) {
+    if (fiber.renderState >> 1 === 1) {
+      this.recycled.push(fiber);
+    }
+    if (!this.resetPending) {
+      this.resetPending = true;
+      timeout(() => this.resetRecycleCounts());
+    }
+  }
+
+  // A pass still waiting on a render (an onWillStart) keeps its count: a loop
+  // going through async code keeps its pass unrendered.
+  resetRecycleCounts() {
+    this.resetPending = false;
+    const waiting: Fiber[] = [];
+    let reset = 0;
+    for (const fiber of this.recycled) {
+      if (fiber.node.fiber !== fiber) {
+        continue;
+      }
+      if (fiber.root!.counter === 0) {
+        fiber.renderState &= APPLIED_TO_DOM;
+        reset++;
+      } else {
+        waiting.push(fiber);
+      }
+    }
+    this.recycled = waiting;
+    if (reset && debug.scheduler) {
+      debugLog(
+        "scheduler",
+        `reset the recycle count of ${reset} rendered fiber(s) waiting for a frame`
+      );
+    }
   }
 
   forget(fiber: Fiber, why: string) {

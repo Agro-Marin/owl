@@ -102,6 +102,7 @@ export function renderMergedAlone(root: RootFiber) {
 
 function recycleFiber(node: ComponentNode, current: Fiber, root: RootFiber): Fiber {
   current.renderState += 2;
+  node.app.scheduler.trackRecycle(current);
   if (current === root) {
     root.merged = null;
   } else if (node.bdom && !fibersInError.has(current) && !root.merged?.includes(current)) {

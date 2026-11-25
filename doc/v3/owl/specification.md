@@ -392,6 +392,12 @@ This page states the behaviour OWL guarantees, from reactivity and proxies to re
 - **Props validation still fails the parent**: an invalid prop still fails the parent's render after an `onWillUpdateProps` that throws.
   `[test: packages/owl-runtime/tests/components/error_handling.test.ts › an invalid prop after an onWillUpdateProps that throws leaves no unhandled rejection]`
 
+### Render loops
+
+- **Renders between tasks are no loop**: a component rendered again from separate tasks while no frame commits (a hidden tab runs timers but no animation frame) is not reported as a render loop, however many times; a loop through an `onWillStart` that awaits a timer still is.
+  `[test: packages/owl-runtime/tests/components/rendering.test.ts › renders from separate tasks while no frame commits are not a render loop (#2062)]`
+  `[test: packages/owl-runtime/tests/components/rendering.test.ts › a render loop going through an onWillStart that awaits a timer is still detected]`
+
 ### A failed render pass
 
 - **Other components keep rendering**: after a render pass fails and its error is handled without a re-render, its other mounted components keep rendering on their own, a render one asks for while its `onWillUpdateProps` waits included.

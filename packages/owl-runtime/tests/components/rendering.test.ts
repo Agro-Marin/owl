@@ -592,6 +592,61 @@ describe("render loop detection", () => {
     expect(fixture.textContent).toContain("async");
     expect(getConsoleOutput()).toEqual([]);
   });
+
+  test("renders from separate tasks while no frame commits are not a render loop (#2062)", async () => {
+    const n = signal(0);
+    class Root extends Component {
+      static template = xml`<t t-out="this.n()"/>`;
+      n = n;
+    }
+    const root = await mount(Root, fixture, { test: true });
+    const scheduler = root.__owl__.app.scheduler;
+    const requestAnimationFrame = scheduler.requestAnimationFrame;
+    let frame: FrameRequestCallback | null = null;
+    scheduler.requestAnimationFrame = (callback: FrameRequestCallback) => {
+      frame = callback;
+      return 1;
+    };
+
+    const updates = 1005;
+    for (let i = 1; i <= updates; i++) {
+      n.set(i);
+      await new Promise((resolve) => setTimeout(resolve));
+    }
+    expect(fixture.innerHTML).toBe("0");
+
+    scheduler.requestAnimationFrame = requestAnimationFrame;
+    frame!(0);
+    expect(fixture.innerHTML).toBe(String(updates));
+    expect(getConsoleOutput()).toEqual([]);
+  });
+
+  test("a render loop going through an onWillStart that awaits a timer is still detected", async () => {
+    class Child extends Component {
+      static template = xml`<t t-out="this.props.value"/>`;
+      props = props({ value: t.number(), inc: t.function() });
+      setup() {
+        onWillStart(async () => {
+          await new Promise((resolve) => setTimeout(resolve));
+          this.props.inc();
+        });
+      }
+    }
+    class Root extends Component {
+      static components = { Child };
+      static template = xml`<Child value="this.value()" inc="this.inc"/>`;
+      value = signal(1);
+      inc = () => this.value.set(this.value() + 1);
+    }
+
+    let error: any;
+    await mount(Root, fixture, { test: true }).catch((e) => (error = e));
+
+    expect(error).toBeInstanceOf(OwlError);
+    expect(error.message).toMatch(/render loop/);
+    expect(error.message).toContain("Root");
+    expect(getConsoleOutput()).toEqual([]);
+  });
 });
 
 test("node.renderFn can be wrapped during setup and the original called unbound", async () => {
