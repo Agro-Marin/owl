@@ -1,5 +1,16 @@
 # Changelog of the 3.0-marin fork
 
+## 3.0.0-marin.9 (2026-11-25)
+
+### FIX
+
+- owl-runtime scheduler, fibers: a component rendered again from separate tasks while no frame commits is not reported as a render loop
+
+### IMP
+
+- owl-core tests, doc fork page: the upstream fixes of v3.0.0-alpha.50 and v3.0.0-beta.1 the fork had made are pinned by tests, and the fork adapts upstream through beta.1
+- owl-core signal: signal.trigger invalidates a computed, for a getter that reads what nothing tracks
+
 ## 3.0.0-marin.8 (2026-11-19)
 
 ### FIX
