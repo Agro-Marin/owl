@@ -219,34 +219,12 @@ EXCLUDED_TEMPLATES = (
 class JSTooling:
     @staticmethod
     def is_commented(content: str, position: int) -> bool:
-        """Checks if the word at the given position is on a commented line.
-
-        Args:
-            content: The full file content.
-            position: The index of the word to check.
-
-        Returns:
-            True if the line starts with //, /* or /** before the position.
-        """
         line_start = content.rfind('\n', 0, position) + 1
         line_text = content[line_start:position].lstrip()
         return '//' in line_text or '/*' in line_text or '/**' in line_text or line_text.startswith("*")
 
     @staticmethod
     def add_import(content: str, name: str, source: str) -> str:
-        """Adds a named import to a specific source.
-
-        If the source already exists, appends the name and preserves multiline
-        formatting if the original import was multiline.
-
-        Args:
-            content: The JS file content.
-            name: The name of the hook or variable to import.
-            source: The library source (e.g., '@odoo/owl').
-
-        Returns:
-            The updated file content.
-        """
         pattern = rf'import\s*\{{([^}}]*)\}}\s*from\s*(["\']){source}\2;?'
         match = re.search(pattern, content, re.DOTALL)
 
@@ -273,19 +251,6 @@ class JSTooling:
 
     @staticmethod
     def remove_import(content: str, name: str, source: str) -> str:
-        """Removes a named import from a source.
-
-        Deletes the entire line if no imports are left.
-        Handles multiline formatting during cleanup.
-
-        Args:
-            content: The JS file content.
-            name: The name of the import to remove.
-            source: The library source.
-
-        Returns:
-            The updated file content.
-        """
         pattern = rf'import\s*\{{([^}}]*)\}}\s*from\s*(["\']){source}\2;?\n?'
 
         def replacer(match):
@@ -310,15 +275,6 @@ class JSTooling:
 
     @staticmethod
     def transform_xml_literals(content: str, transform_func: callable) -> str:
-        """Finds all xml`template` literals and applies a transformation function.
-
-        Args:
-            content: The JS file content.
-            transform_func: Function to apply to the inner XML string.
-
-        Returns:
-            The JS content with transformed XML templates.
-        """
         pattern = re.compile(r"(\bxml\s*`)(.*?)(`)", re.DOTALL)
 
         def replacer(match: re.Match) -> str:
@@ -331,15 +287,6 @@ class JSTooling:
 
     @staticmethod
     def transform_js_string_literals(content: str, transform_func: callable) -> str:
-        """Finds JS string literals ('...', "...", `...`) and applies a transformation function.
-
-        Args:
-            content: The JS file content.
-            transform_func: Function to apply to the inner string.
-
-        Returns:
-            The JS content with transformed string literals.
-        """
         pattern = re.compile(
             r"'(?:\\.|[^'\\])*'|\"(?:\\.|[^\"\\])*\"|`(?:\\.|[^`\\])*`",
             re.DOTALL,
@@ -355,9 +302,6 @@ class JSTooling:
 
     @staticmethod
     def transform_arch_templates(content: str, transform_func: callable) -> str:
-        """Finds arch: `...` or arch = `...` template literals and applies a transform
-        function to the inner XML string.
-        """
         pattern = re.compile(r"(\barch\b\s*(?:[:=])\s*`)(.*?)(`)", re.DOTALL)
 
         def replacer(match: re.Match) -> str:
@@ -370,15 +314,6 @@ class JSTooling:
 
     @staticmethod
     def has_active_usage(content: str, word: str) -> bool:
-        """Checks if a word is used outside of a comment line.
-
-        Args:
-            content: The file content.
-            word: The word to look for (e.g., 'useEffect').
-
-        Returns:
-            True if at least one usage is not commented out.
-        """
         for match in re.finditer(rf'\b{word}\(', content):
             if not JSTooling.is_commented(content, match.start()):
                 return True
@@ -386,15 +321,6 @@ class JSTooling:
 
     @staticmethod
     def replace_usage(content: str, old_name: str, new_name: str) -> str:
-        """Replaces usage on lines that aren't comments.
-
-        Args:
-            content: The file content.
-            old_name: Original variable name.
-            new_name: New variable name.
-        Returns:
-            The updated content.
-        """
         def replacer(match):
             if JSTooling.is_commented(content, match.start()):
                 return match.group(0)
@@ -404,21 +330,12 @@ class JSTooling:
 
     @staticmethod
     def clean_whitespace(content: str) -> str:
-        """Removes trailing whitespace and lines containing only spaces.
-
-        Args:
-            content: The file content.
-
-        Returns:
-            Cleaned content.
-        """
         content = re.sub(r'^[ \t]+$', '', content, flags=re.MULTILINE)
         content = re.sub(r'[ \t]+$', '', content, flags=re.MULTILINE)
         return content
 
     @staticmethod
     def get_js_files(file_manager, include_test_files=False):
-        """Gets all static js files. Include .test.js files if include_test_files is True."""
         path_pattern = re.compile('|'.join(EXCLUDED_PATH + CHECKSUM_FILES))
 
         return [

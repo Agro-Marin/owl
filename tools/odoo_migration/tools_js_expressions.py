@@ -209,7 +209,6 @@ class ExpressionCompiler:
         self.template_name = ""
 
     def set_context(self, template_name: str, node_vars: set, warning_vars: set, outer_vars: set):
-        """Updates the variable context for the current XML node being parsed."""
         self.template_name = template_name
         self.node_vars = node_vars
         self.warning_vars = warning_vars
@@ -301,7 +300,6 @@ class ExpressionCompiler:
         return leading_ws + compiled + trailing_ws
 
     def process_dynamic_string(self, text: str) -> str:
-        """Handles strings with embedded expressions like #{...} or {{...}}"""
         def repl(match):
             expr = match.group(2) if match.group(2) is not None else match.group(3)
 
@@ -460,10 +458,6 @@ class VariableAggregator:
                     template.add_call_to_template(called_template)
 
     def aggregate_call_vars(self, root: etree._ElementTree):
-        """
-            Maps all variable inside t-call by t-call keys eg.
-            <t t-call ="web.xyz"> <t t-set="x" t-value=2/> </t>  --> {"web.xyz" : {"x"}}
-        """
         for call_node in root.xpath("descendant-or-self::*[@t-call]"):
             template_name = call_node.get("t-call")
             if not template_name:
@@ -484,9 +478,6 @@ class VariableAggregator:
             self.t_call_outer_vars[template_name].update(self._extract_vars_from_nodes(scope_nodes))
 
     def aggregate_inside_vars(self, root: etree._ElementTree):
-        """
-            Maps all variable inside a template in a dict keyed by template name.
-        """
         templates = root.xpath("descendant-or-self::*[@t-name]")
         for tpl in templates:
             template_name = tpl.get("t-name")
@@ -505,10 +496,6 @@ class VariableAggregator:
 
     @staticmethod
     def _extract_vars_from_nodes(nodes):
-        """
-            Helper generator that yields variable names found in a given iterable of XML nodes.
-            Checks for t-set, t-as, t-index, and t-slot-scope.
-        """
         for node in nodes:
             var_name = node.get("t-set")
             if var_name:
@@ -662,8 +649,6 @@ class TemplateCompiler:
             self.fix_template(root, bound_variables)
 
     def fix_template(self, root: etree._ElementTree, bound_variables):
-        """ Taverse node by node, changing variable context iteractively, and applying
-            replacing logic based on node tags """
         for node in iter_elements(root):
             if self._should_skip_node(node):
                 continue
@@ -746,12 +731,6 @@ class TemplateCompiler:
         return not any(module in re.search(MODULE_NAME_RE, template.file_path)[1] for module in self.modules)
 
     def _should_skip_node(self, node: etree._Element):
-        """
-            Skips non-element nodes (eg. comments), inherits targeting modules
-            outside the target scope, and nodes in external files that
-            are not under an inherit block from target scope.
-        """
-
         if not isinstance(node.tag, str):
             return True
 
@@ -783,7 +762,6 @@ class TemplateCompiler:
         node.set(attr, new_value)
 
     def _set_node_vars(self, node: etree._Element, base_vars: set[str]) -> set[str]:
-        """ If inside a t-inherit subtree, merge target template locals into the vars. """
         if is_inside_inherit(node):
             target = is_inside_inherit(node)[0].get("t-inherit")
             self.node_vars = base_vars | (self.all_vars.get(target, set())) | self.t_call_vars.get(target, set())
@@ -801,7 +779,6 @@ class TemplateCompiler:
         )
 
     def _process_attribute(self, node: etree._Element):
-        """ Static handler for <attribute> nodes processing """
         attr_name = node.get("name")
         txt = node.text or ""
 
