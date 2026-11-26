@@ -110,8 +110,6 @@ export function generateMutants(source, fileName, operators = OPERATORS) {
   });
 }
 
-// Debug output: `debugLog(...)` and `if (debug.<channel>) { ... }` without an else. The
-// operators target the logic; Stryker's mutators cover the messages.
 function isDiagnostic(node, imported) {
   if (ts.isExpressionStatement(node)) {
     const call = node.expression;
@@ -145,8 +143,6 @@ function inDiagnostic(node, imported) {
   return false;
 }
 
-// `let failed = false` next to a statement that does not name `failed`: in either order the
-// same, so a swap with it is equivalent by construction.
 function isInertDeclaration(declaration, other) {
   if (!ts.isVariableStatement(declaration)) {
     return false;
@@ -216,8 +212,6 @@ function continuesChain(node) {
   return isChainLink(parent) && parent.expression === node;
 }
 
-// A member chain `a.b!.c?.d` as pieces ["a", ".b!", ".c", "?.d"]: dropping one piece but the
-// first and the last keeps it syntactically valid.
 function chainPieces(node, sourceFile) {
   const links = [];
   let current = node;
@@ -295,10 +289,7 @@ function bindingNames(name, out) {
   return out;
 }
 
-// The locals a chain at `position` can reach, declared before it: parameters and variables of the
-// functions around it (block scoping is approximated by the enclosing blocks), and `this` inside
 // a class member. Module-level names are not receivers: swapping one global map for another is
-// not the defect this operator models.
 function receiversInScope(node, position) {
   const names = new Set();
   let thisReachable = true;
@@ -343,8 +334,6 @@ function receiversInScope(node, position) {
   return names;
 }
 
-// `const root = this.root!` makes `root.node` stand for `this.root!.node`: its pieces, so that a
-// chain through the alias can lose a segment of the aliased path.
 function aliasOf(node, name) {
   for (let scope = node.parent; scope; scope = scope.parent) {
     if (!ts.isBlock(scope) && !ts.isSourceFile(scope)) {

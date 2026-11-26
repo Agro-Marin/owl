@@ -1041,8 +1041,6 @@ describe("returned value", () => {
 });
 
 describe("flush scheduling", () => {
-  // A write that queues an effect while no flush is scheduled schedules one:
-  // a promise callback queued before that write runs before the effect.
   async function order(prepare: (s: Signal<number>) => void): Promise<string[]> {
     const s = signal(0);
     const unobserved = signal(0);

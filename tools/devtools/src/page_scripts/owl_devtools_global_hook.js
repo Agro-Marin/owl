@@ -480,9 +480,6 @@
       this.eventId = 0;
     }
 
-    // The timeline: what the debug channels of the page's owl say, recorded
-    // through the API the owl build exposes (setDebug, setDebugSink), and sent
-    // to the panel in batches. An owl build without that API has no timeline.
     getDebugChannels() {
       const channels = window.__OWL_DEVTOOLS__.DEBUG_CHANNELS;
       return channels ? [...channels] : null;

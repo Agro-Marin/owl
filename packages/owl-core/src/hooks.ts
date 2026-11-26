@@ -36,8 +36,6 @@ export function useOnChange<T extends unknown[]>(
   });
 }
 
-// The events a target dispatches by name, as addEventListener types them; an
-// event this map does not name (a custom one, another kind of target) is any.
 type EventMapOf<T> = T extends Window
   ? WindowEventMap
   : T extends Document

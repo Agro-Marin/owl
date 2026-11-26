@@ -1,9 +1,6 @@
 import ts from "typescript";
 import { compileTypeShadow, TYPE_SHADOW_PRELUDE, type TypeShadowOptions } from "../src/type_shadow";
 
-// Each case type-checks a template's shadow against a component class, as a
-// consumer's tsc would, and reports each error with the template origin the
-// shadow maps its line to.
 
 const COMPONENT = `
 interface Item { id: number; name: string }

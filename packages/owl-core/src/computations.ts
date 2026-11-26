@@ -118,8 +118,6 @@ export function createAtom<T, K extends string>(value: T, type: K): Atom<T> & { 
   };
 }
 
-// A source a running effect read and then saw written still has that effect
-// as an observer: its link is WRITTEN until the run ends.
 function isLive(link: Link): boolean {
   return link.version === link.sub.version || link.version === WRITTEN;
 }
@@ -247,8 +245,6 @@ export function onReadAtom(atom: Atom) {
 function track(dep: Atom, sub: ComputationAtom, tail: Link | undefined) {
   const version = sub.version;
   let active = dep.activeLink;
-  // A source's active link is never dead: unlinking a link moves it to the
-  // live rollback (liveRollback), so a dead one is never reused here.
   if (debug.invariant && active !== undefined && active.version === DEAD) {
     throw new OwlError(`invariant: a source read by ${sub.name} has a dead active link`);
   }
@@ -377,8 +373,6 @@ function appendSub(dep: Atom, link: Link) {
   dep.subsTail = link;
 }
 
-// A dead link keeps its rollback: a nested run that saved it hands the source
-// back past it to the live computation around.
 function liveRollback(link: Link | undefined): Link | undefined {
   while (link !== undefined && link.version === DEAD) {
     link = link.rollback;
@@ -432,7 +426,6 @@ export function trackLateReads(observer: ComputationAtom) {
   }
 }
 
-// Counts writes, for a check to know whether one happened while it ran.
 let writes = 0;
 
 export function onWriteAtom(atom: Atom, comparable: boolean = false) {
@@ -484,8 +477,6 @@ export function onWriteAtom(atom: Atom, comparable: boolean = false) {
   rethrow(errors);
 }
 
-// What a getter reads that nothing tracks (Date.now(), storage) is told by
-// hand: the computed is notified as through a write to one of its sources.
 export function invalidateComputation(computation: ComputationAtom) {
   const source = createAtom(undefined, "trigger");
   source.subs = source.subsTail = new Link(
@@ -642,9 +633,6 @@ export function setComputation(computation: ComputationAtom | undefined) {
   currentComputation = computation;
 }
 
-// Bringing a computed up to date is a batch: the immediate effects a write
-// or a change queues meanwhile run once the outermost computed is, never in
-// the middle of an evaluation they could read.
 export function updateComputation(computation: ComputationAtom) {
   if (computation.state === ComputationState.EXECUTED) {
     return;
@@ -682,9 +670,6 @@ function refresh(computation: ComputationAtom) {
       computation.state = ComputationState.EXECUTED;
       computation.forward = false;
       if (writes !== writesBefore) {
-        // a source written during the check (by a getter, or an immediate
-        // effect, it ran), after it was checked, forwards the next write, as
-        // after a run
         forwardPendingSources(computation);
       }
       callOnUpdated(computation);
@@ -732,7 +717,6 @@ function refresh(computation: ComputationAtom) {
 }
 
 function checkSources(computation: ComputationAtom) {
-  // an owner being checked may not run: what it owns does not wait for it
   computation.checking = true;
   try {
     for (let link = computation.deps; link !== undefined; link = link.nextDep) {
@@ -745,7 +729,6 @@ function checkSources(computation: ComputationAtom) {
         continue;
       }
       updateComputation(source);
-      // stale, or disposed by what bringing the source up to date ran
       if (computation.state !== ComputationState.PENDING) {
         return;
       }
@@ -823,8 +806,6 @@ function endInvalidatedRun(computation: ComputationAtom) {
   forwardPendingSources(computation);
 }
 
-// A computation that ends up to date on sources a write put out of date
-// meanwhile keeps what it read: those sources pass the next write on to it.
 function forwardPendingSources(computation: ComputationAtom) {
   const stack = graphWalk;
   stack.push(computation);

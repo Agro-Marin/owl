@@ -78,7 +78,6 @@ export class Portal extends Component {
           if (root !== mounting) return;
           placements = targets.getOrInsertComputed(target, () => new TargetPlacements(target));
           placement = { node: component.__owl__, position: rank };
-          // Register on mount, rather than creation, so equal ranks keep mount order.
           placements.entries.add(placement);
           placements.place();
         },
@@ -168,8 +167,6 @@ class TargetPlacements {
     ordered.sort((a, b) => a.position! - b.position!);
     if (!ordered.length) return;
 
-    // Compare whole portals by their first nodes: a fragment's later roots must
-    // not make a correctly placed portal move and lose its focused input.
     let index = 0;
     for (const node of this.target.childNodes) {
       const entry = mounted.get(node);

@@ -1,17 +1,3 @@
-// Random reactive programs, an interpreter that runs one against a reactive
-// API and logs what ran, and a reference model of that API: the contract of
-// doc/v3/owl/reference/{reactivity,effects,computed_values}.md and of the
-// Reactivity section of doc/v3/owl/fork_3.0-marin.md, written with arrays of
-// readers and sources instead of links, and an explicit microtask queue in
-// which a flush, a promise callback and the program's own `await` take their
-// turn.
-//
-// The log has one entry per event: `e3>` and `e3< 1,0` (effect 3 starts, and
-// ends having read 1 then 0), `e3 cleanup`, `c1>` / `c1< 2` (a computed's
-// getter and its value), `s0:=2` (a write, prefixed by who wrote it),
-// `queue m7` / `m7` (a promise callback queued, and run), `tick`, `drain`.
-// runProgram's `trace` and the model's interleave it with Owl's debug
-// channels (setDebug) and the model's own steps, to see where two logs part.
 
 export type Ref = { s: number } | { c: number } | { o: number };
 
@@ -60,8 +46,6 @@ export interface ReactiveApi {
   drain(): Promise<void>;
 }
 
-// ---------------------------------------------------------------------------
-// Generator
 
 const VALUES = 4;
 
@@ -74,7 +58,6 @@ function chance(random: () => number, p: number): boolean {
 }
 
 interface Scope {
-  // a body reads signals, outputs and the computeds below `computeds`
   computeds: number;
   writes: boolean;
   effects: boolean;
@@ -132,7 +115,6 @@ function genOp(random: () => number, program: Program, scope: Scope): Op {
       return { op: "effect", spec: genEffect(random, program, scope) };
     }
     if (roll < 16 && nested) {
-      // runs later, at top level
       const later: Scope = {
         computeds: program.computeds.length,
         writes: true,
@@ -168,10 +150,6 @@ function genEffect(random: () => number, program: Program, scope: Scope): Effect
 }
 
 export interface GenerateOptions {
-  // Only what af18b4f5 already did as the model says: no getter writes a
-  // signal and no immediate effect writes one (nor what it creates), which
-  // ran immediate effects inside an evaluation or wrote during a check; no
-  // effect disposes one, which a write later in that run could run again.
   af18b4f5?: boolean;
 }
 
@@ -183,8 +161,6 @@ export function generateProgram(random: () => number, options: GenerateOptions =
   const computedCount = int(random, 5);
   const writers = new Set<number>();
   for (let i = 0; i < computedCount; i++) {
-    // A getter reads earlier computeds only, and so do the effects it
-    // creates (they run at once, inside it): a later one may read it.
     const scope: Scope = {
       computeds: i,
       writes: !restricted,
@@ -226,8 +202,6 @@ export function generateProgram(random: () => number, options: GenerateOptions =
   return program;
 }
 
-// ---------------------------------------------------------------------------
-// Interpreter
 
 const WRITE_BUDGET = 40;
 const LOG_BUDGET = 3000;
@@ -390,11 +364,7 @@ export async function runProgram(
   return log;
 }
 
-// ---------------------------------------------------------------------------
-// Reference model
 
-// typed as numbers: a check changes a computation's state behind the
-// compiler's back
 const CLEAN: number = 0;
 const PENDING: number = 1;
 const STALE: number = 2;
@@ -408,7 +378,6 @@ interface ModelSignal {
 interface Dep {
   node: ModelSignal | ModelComputation;
   seen: number;
-  // written while the effect that read it was still running
   written?: boolean;
 }
 
@@ -419,9 +388,7 @@ interface ModelComputation {
   immediate: boolean;
   state: number;
   running: boolean;
-  // its sources are being checked
   checking: boolean;
-  // out of date, but passes the next write on to its readers (one holds it)
   forward: boolean;
   deps: Dep[];
   newDeps: Dep[] | null;
@@ -429,7 +396,6 @@ interface ModelComputation {
   value: unknown;
   hasValue: boolean;
   changed: boolean;
-  // a write reached it while it ran: PENDING or STALE
   invalidated: number;
   owned: ModelComputation[];
   owner: ModelComputation | null;
@@ -438,12 +404,7 @@ interface ModelComputation {
 
 export interface ModelOptions {
   // af18b4f5's deliberate differences, and one defect the generated programs
-  // reach without the restrictions of GenerateOptions: every write schedules
-  // a flush (not only one that queues an effect or a disposal), only the
-  // outermost due owner runs before an effect, and a running effect is no
-  // observer of a source it read and then saw written.
   af18b4f5?: boolean;
-  // receives what the model does, as Owl's debug channels do
   trace?: (message: string) => void;
 }
 
@@ -555,8 +516,6 @@ export class ReactiveModel {
         const result = fn();
         node.value = typeof result === "function" ? result : undefined;
         if (node.disposed) {
-          // disposed by its own run (its owner re-ran inside it): it keeps
-          // no subscription, and the cleanup it just returned runs
           this.detach(node);
         }
       },
@@ -610,15 +569,12 @@ export class ReactiveModel {
     }
   }
 
-  // A computation follows what its last run read, in the order it first read
-  // each; a source keeps its readers in the order they started reading it.
   private track(node: ModelSignal | ModelComputation) {
     const sub = this.tracking;
     if (!sub) return;
     const seen = node.kind === "signal" ? node.value : 0;
     const dep = sub.newDeps!.find((d) => d.node === node);
     if (dep) {
-      // an effect follows the value it read last, a computed the first
       if (sub.kind === "effect") dep.seen = seen;
       return;
     }
@@ -643,10 +599,6 @@ export class ReactiveModel {
     );
   }
 
-  // A write: readers that were up to date are marked and queued (an
-  // immediate effect to run at the end of the write, or of the outermost
-  // batch; an effect to the flush), a running reader is left to finish; then
-  // the immediate effects run, then the flush is scheduled, if one is wanted.
   private notify(atom: ModelSignal | ModelComputation, comparable: boolean) {
     this.writes++;
     for (const sub of atom.subs) {
@@ -685,8 +637,6 @@ export class ReactiveModel {
     }
   }
 
-  // A write walks the readers that were up to date (each once), and through
-  // an out-of-date computed only if it forwards the write.
   private markDownstream(computed: ModelComputation) {
     computed.forward = false;
     const stack = [computed];
@@ -714,8 +664,6 @@ export class ReactiveModel {
     }
   }
 
-  // A flush is wanted for a disposal not queued yet (the flush that will
-  // handle one already queued is enough).
   private queueDisposal(computed: ModelComputation) {
     if (this.disposals.has(computed)) return;
     this.disposals.add(computed);
@@ -750,9 +698,6 @@ export class ReactiveModel {
     }
   }
 
-  // Owners that are due run before the effect they own (their re-run
-  // disposes it); an effect owner only for an effect of its own kind, and
-  // not one whose sources are being checked (it may not run).
   private updateOwnerFirst(computation: ModelComputation) {
     while (computation.state !== CLEAN) {
       let first: ModelComputation | null = null;
@@ -775,11 +720,6 @@ export class ReactiveModel {
     }
   }
 
-  // Bringing a computed up to date is a batch: the immediate effects a write
-  // or a change queues meanwhile run once the outermost computed is up to
-  // date (for a read, once the reader holds it), never in the middle of an
-  // evaluation they could read; what they write then reaches the reader as
-  // any later write does.
   private batched(fn: () => void) {
     this.batchDepth++;
     try {
@@ -814,7 +754,6 @@ export class ReactiveModel {
     }
   }
 
-  // A pending computation runs only if a source changed from what it read.
   private refresh(computation: ModelComputation) {
     if (computation.state === PENDING) {
       const writes = this.writes;
@@ -827,8 +766,6 @@ export class ReactiveModel {
       if (computation.state !== STALE) {
         computation.state = CLEAN;
         computation.forward = false;
-        // a source a write put out of date during the check forwards the
-        // next write to it
         if (writes !== this.writes) this.forwardPendingSources(computation);
         return;
       }
@@ -836,8 +773,6 @@ export class ReactiveModel {
     this.run(computation);
   }
 
-  // Its sources in the order it read them, computeds brought up to date on
-  // the way: the first change makes it STALE.
   private checkSources(computation: ModelComputation) {
     for (let i = 0; i < computation.deps.length; i++) {
       const dep = computation.deps[i];
@@ -850,8 +785,6 @@ export class ReactiveModel {
         continue;
       }
       this.update(node);
-      // a reader the check ran may have run it already (up to date), or the
-      // check goes on from that source in what that run read
       if (computation.state !== PENDING) return;
       i = Math.max(i, computation.deps.indexOf(dep));
     }
@@ -875,11 +808,6 @@ export class ReactiveModel {
       this.tracking = tracking;
       this.endTracking(computation);
       computation.running = false;
-      // A computed that a write reached while it ran ends out of date: its
-      // next read checks again what it read (or recomputes, STALE), and it
-      // forwards the next write; an effect ends up to date, keeping the
-      // values it read. Either way, the out-of-date computeds it read
-      // forward the next write to it.
       computation.state = CLEAN;
       if (computation.invalidated !== CLEAN) {
         if (computation.kind === "computed") {
@@ -916,7 +844,6 @@ export class ReactiveModel {
       const node = dep.node;
       removeSub(node, computation);
       if (node.kind === "computed" && node.subs.length === 0) {
-        // unread: disposed at the flush, which it schedules
         this.queueDisposal(node);
         if (!this.flushScheduled) this.scheduleFlush();
       }
@@ -925,13 +852,11 @@ export class ReactiveModel {
     computation.newDeps = null;
   }
 
-  // During a run, what it read again comes first, then what it has not.
   private removeSources(computation: ModelComputation) {
     const read = computation.newDeps;
     const deps = read
       ? [...read, ...computation.deps.filter((d) => !read.some((r) => r.node === d.node))]
       : computation.deps;
-    // a source not released yet still has it as a reader
     for (const dep of deps) {
       const node = dep.node;
       removeSub(node, computation);
@@ -957,7 +882,6 @@ export class ReactiveModel {
     for (const child of owned) this.disposeEffect(child);
   }
 
-  // Children first, then the effect's own cleanup.
   private release(effect: ModelComputation) {
     this.disposeOwned(effect);
     const cleanup = effect.value as (() => void) | undefined;
@@ -992,8 +916,6 @@ function removeSub(node: ModelSignal | ModelComputation, sub: ModelComputation) 
   node.subs.splice(index, 1);
 }
 
-// ---------------------------------------------------------------------------
-// Minimizing and printing
 
 function* bodyVariants(ops: Op[]): Generator<Op[]> {
   for (let i = 0; i < ops.length; i++) {
@@ -1049,7 +971,6 @@ function* programVariants(program: Program): Generator<Program> {
   }
 }
 
-// Greedy reduction: keep any one-step simplification that still fails.
 export async function minimize(
   program: Program,
   fails: (program: Program) => Promise<boolean>

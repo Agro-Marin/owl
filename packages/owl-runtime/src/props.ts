@@ -20,8 +20,6 @@ import { types } from "./types";
 
 declare const isProps: unique symbol;
 
-// The brand names the keys that have a default, as a parameter: a subclass
-// that adds defaults stays assignable to its parent, one that drops them not.
 export type Props<T extends {}> = T & { [isProps]: (defaulted: never) => void };
 export type PropsWithDefaults<T extends {}, DK extends PropertyKey> = T & {
   [isProps]: (defaulted: DK) => void;
@@ -44,8 +42,6 @@ type ResolveProps<Shape> = [GetDefaultedKeys<Shape>] extends [never]
   ? Props<ResolveReaderObjectType<Shape>>
   : PropsWithDefaults<ResolveReaderObjectType<Shape>, GetDefaultedKeys<Shape> & PropertyKey>;
 
-// A schema typed `any` (`this.constructor.props` of a class whose statics are
-// untyped) gives untyped props, which the component's field may then declare.
 type IfAny<T, A, B> = 0 extends 1 & T ? A : B;
 
 export interface PropsFunction {

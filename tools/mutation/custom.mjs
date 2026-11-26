@@ -177,9 +177,6 @@ function runVitest(root, config, tests, threads, timeout, { bail = true, extra =
   });
 }
 
-// Which test files run which statements of the targets: vitest with v8 coverage, one test file
-// at a time, cached per test file under temp/mutation/<pkg>/coverage-map.json and recomputed
-// when that test file or any source changes.
 async function coverageMap(pkg, workers, threads) {
   const config = PACKAGES[pkg];
   const cacheFile = join(REPORTS, pkg, "coverage-map.json");
@@ -269,9 +266,6 @@ function hashOf(shared, test, config) {
     .digest("hex");
 }
 
-// The test files that execute the statement a mutant changes: the innermost statement holding
-// its start, by the coverage of the unmutated source. A swap changes two statements; either
-// running is enough.
 function coveringTests(coverage, file, source, mutant) {
   const points = mutant.anchors.map((pos) => lineColumn(source, pos));
   return coverage.tests.filter((test) => {

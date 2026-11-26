@@ -6,7 +6,6 @@ const OUTCOME_RE =
 const PYTHON_FAIL_RE = /(?:FAIL|ERROR): (\w+\.test_\w+)/;
 const RESULT_RE = /tests\.result: (.*)$/;
 
-// One test-tag group per addon: the guide's "one database per suite".
 export function groupByAddon(tags) {
   const groups = new Map();
   for (const tag of tags) {
@@ -79,7 +78,6 @@ export function compareRuns(before, after) {
   };
 }
 
-// candidates: the commits after the good one, oldest first, the last one known bad.
 export async function firstBad(candidates, isBad) {
   let low = 0;
   let high = candidates.length - 1;
@@ -94,7 +92,6 @@ export async function firstBad(candidates, isBad) {
   return candidates[low];
 }
 
-// A workspace pairs <env>.conf with <env>/bin/python.
 export function findEnvironment(workspace) {
   for (const entry of readdirSync(workspace).sort()) {
     if (!entry.endsWith(".conf")) {

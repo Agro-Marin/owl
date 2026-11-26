@@ -24,18 +24,15 @@ test("an equivalent mutant is matched a few lines from where it was written, and
       ])
     );
     const equivalents = loadEquivalents(path);
-    // the same text twice, both moved down by 3: each takes the nearest entry
     expect(
       isEquivalent(equivalents, { ...base, line: 43, original: "true", replacement: "false" })
     ).toBe(true);
     expect(
       isEquivalent(equivalents, { ...base, line: 13, original: "true", replacement: "false" })
     ).toBe(true);
-    // a third identical mutant has no entry left
     expect(
       isEquivalent(equivalents, { ...base, line: 20, original: "true", replacement: "false" })
     ).toBe(false);
-    // too far away to be the same mutant
     expect(
       isEquivalent(equivalents, {
         ...base,

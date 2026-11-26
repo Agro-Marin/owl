@@ -1,12 +1,6 @@
 import { Component, mount, onWillPatch, props, proxy, xml } from "../src";
 import { makeTestFixture, nextTick } from "./helpers";
 
-// D.1 of the best-in-class plan: what an update costs, counted instead of
-// timed, so a regression shows at any machine load. Each operation of a keyed
-// 1000-row table (the js-framework-benchmark set) is held to the DOM
-// mutations a MutationObserver records on the mounted tree and to the row
-// renders it runs. The counts are exact: a change to one is a change to what
-// OWL does, written down here with its reason.
 
 interface Counts {
   added: number;
@@ -53,7 +47,6 @@ class Table extends Component {
 
 async function counted(fixture: HTMLElement, operation: () => void): Promise<Counts> {
   const records: MutationRecord[] = [];
-  // Records reach the callback in a microtask, before takeRecords() runs.
   const observer = new MutationObserver((batch) => records.push(...batch));
   observer.observe(fixture, {
     childList: true,
@@ -148,8 +141,6 @@ const OPERATIONS: [string, number, (state: Table["state"]) => void, Counts][] = 
     "clear 1000 rows",
     ROWS,
     (state) => (state.rows = []),
-    // The list empties its parent in one textContent write and puts its
-    // anchor back: one mutation record instead of 1000.
     { added: 1, removed: 1001, attributes: 0, text: 0, rowRenders: 0 },
   ],
 ];

@@ -6,9 +6,6 @@ import { ROOT, scratchDir } from "../workspace.mjs";
 
 const ZERO = /^0+$/;
 
-// The commits a push carries, from the lines git feeds the hook ("<local ref>
-// <local sha> <remote ref> <remote sha>"): an annotated tag is verified as the
-// commit it names, a commit pushed under two refs once, and a deletion not.
 export function pushedCommits(input, root = ROOT) {
   const commits = new Set();
   for (const line of input.split("\n")) {

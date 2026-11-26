@@ -61,7 +61,6 @@ declare global {
       RootFiber: typeof RootFiber;
       toRaw: typeof toRaw;
       proxy: typeof proxy;
-      // the debug channels, for the extension's timeline (C.5)
       setDebug: typeof setDebug;
       setDebugSink: typeof setDebugSink;
       DEBUG_CHANNELS: typeof DEBUG_CHANNELS;

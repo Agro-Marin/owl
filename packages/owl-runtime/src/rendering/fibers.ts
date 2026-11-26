@@ -172,15 +172,6 @@ function above(node: ComponentNode): ComponentNode | null {
   return node.parent || (node.status === STATUS.MOUNTED ? subRootHosts.get(node) || null : null);
 }
 
-// The pass a render of `root`'s subtree must wait for, or null: the one rule of
-// rendering across passes and apps. Walking up from the root's component (into
-// the host of a mounted sub-root), an ancestor another pass is rendering may
-// still render the subtree, so the render waits for that pass, in that pass's
-// app's scheduler, which resumes it at its next flush. Two passes are walked
-// past instead, from their own root: a failed one, which never commits, and
-// one done rendering (counter 0) that already holds the subtree (the component
-// below is in its children, or is an app's root), which will not render it
-// again. With one task and one active scheduler no other pass exists.
 function blockingPass(root: RootFiber): RootFiber | null {
   if (root.node.app.scheduler.tasks.size <= 1 && Scheduler.active.size <= 1) {
     return null;
@@ -652,9 +643,6 @@ export class MountFiber extends RootFiber {
         } catch (error) {
           refError = { error };
         }
-        // Nothing of this pass is mounted: its nodes stay or go back to new
-        // (destroyed, they run no onWillUnmount) and render again only
-        // through the recovery, whose commit runs their onMounted.
         if (this.childrenMap) {
           unmountChildren(this.childrenMap);
         }

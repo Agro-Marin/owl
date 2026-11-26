@@ -15,8 +15,6 @@ function captureTimeout(): typeof globalThis.setTimeout {
   return globalThis.setTimeout.bind(globalThis);
 }
 
-// captured when the module is evaluated, as requestAnimationFrame is, before
-// a test framework can mock the timers and hold the recycle count reset back
 const timeout = /* @__PURE__ */ captureTimeout();
 
 const delayedIn = new WeakMap<Fiber, Scheduler>();
@@ -64,10 +62,6 @@ export class Scheduler {
     delayedIn.set(fiber, this);
   }
 
-  // A render loop recycles a fiber from microtasks only, so the timeout set
-  // here cannot run while it spins. Renders coming from separate tasks while
-  // no frame commits (a hidden tab runs timers but no animation frame) let it
-  // run in between, and it resets the count of a fiber whose pass is rendered.
   trackRecycle(fiber: Fiber) {
     if (fiber.renderState >> 1 === 1) {
       this.recycled.push(fiber);
@@ -78,8 +72,6 @@ export class Scheduler {
     }
   }
 
-  // A pass still waiting on a render (an onWillStart) keeps its count: a loop
-  // going through async code keeps its pass unrendered.
   resetRecycleCounts() {
     this.resetPending = false;
     const waiting: Fiber[] = [];
@@ -165,7 +157,6 @@ export class Scheduler {
         debugLog("scheduler", `frame, ${this.tasks.size} task(s)`);
       }
       for (let fiber of this.tasks) {
-        // A task is a root fiber, forgotten before it stops being one (makeChildFiber).
         if (debug.invariant) {
           if (fiber.root !== fiber) {
             throw new OwlError(
@@ -231,7 +222,6 @@ export class Scheduler {
   }
 }
 
-// A pass's counter is the number of its live fibers not rendered yet.
 function checkPassCounter(root: RootFiber) {
   let unrendered = 0;
   const stack: Fiber[] = [root];

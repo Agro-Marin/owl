@@ -31,7 +31,6 @@ export function compile(
       throw failedExpression(templateName, template, error.expression, error.reason, error);
     }
     if (error instanceof OwlError && options.name && !error.message.includes(templateName)) {
-      // On the first line: a multi-line message (invalid XML) ends with the source.
       error.message = error.message.replace(/\n|$/, ` (in ${templateName})$&`);
     }
     throw error;
@@ -75,7 +74,6 @@ function failedExpression(
   return err;
 }
 
-// The first recorded expression whose compiled code does not parse on its own.
 function invalidExpression(
   expressions: [string, string][]
 ): { expression: string; reason: string } | null {
@@ -89,7 +87,6 @@ function invalidExpression(
   return null;
 }
 
-// The template is read as written: parse() works on a copy of an Element.
 function attributeOf(template: string | Element, expression: string): string {
   let root: Element;
   try {

@@ -8,8 +8,6 @@ const REFERENCE_RE = /\[test: ([^\]›]+?) › ([^\]]+?)\]/g;
 const TITLE_RE =
   /\b(?:test|it)(?:\.(?:each|skip|only)(?:\([\s\S]*?\))?)?\(\s*(["'`])((?:\\.|(?!\1)[\s\S])*?)\1/g;
 
-// The rules of a specification: each top-level bullet, its continuation lines
-// joined, outside fenced code.
 export function parseRules(markdown) {
   const rules = [];
   let current = null;
@@ -42,8 +40,6 @@ export function parseRules(markdown) {
   }));
 }
 
-// The titles a test file declares (test, it, their .each, .skip and .only),
-// whitespace collapsed as prettier may break a long title over lines.
 export function testTitles(source) {
   return new Set(
     [...source.matchAll(TITLE_RE)].map(([, , title]) =>

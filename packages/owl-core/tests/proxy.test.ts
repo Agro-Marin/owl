@@ -1284,7 +1284,6 @@ describe("accessors", () => {
       try {
         item.value;
       } catch {
-        // the getter always throws
       }
     });
     item.value = 1;
@@ -2014,7 +2013,6 @@ describe("the order and the reach of notifications", () => {
           throw new Error("stop");
         });
       } catch {
-        // the callback stopped the visit
       }
     });
     map.set("a", 2);

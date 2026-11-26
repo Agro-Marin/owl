@@ -365,7 +365,6 @@ const TOKENIZERS = [
 ];
 const PROPERTY_TOKENIZERS = /* @__PURE__ */ [tokenizeProperty].concat(TOKENIZERS);
 
-// An expression the compiler rejects, with why; compile() adds where it is written.
 export class ExpressionError extends OwlError {
   readonly expression: string;
   readonly reason: string;

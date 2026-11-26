@@ -35,8 +35,6 @@ export interface Optional<T> extends Schema<T | undefined> {
   optional(value: DefaultValue<T>): WithDefault<T>;
 }
 
-// A value with a default may be omitted, as an optional one may: a subclass
-// that gives an optional prop a default still accepts what its parent did.
 export interface WithDefault<T> extends Schema<T> {
   readonly [isOptional]: T;
   readonly [hasDefault]: T;
@@ -61,7 +59,6 @@ type IntersectionValue<T extends any[]> = [T[number]] extends [never]
 type IsAny<T> = 0 extends 1 & T ? true : false;
 type HasDefault<T> = IsAny<T> extends true ? false : T extends { [hasDefault]: any } ? true : false;
 type IsOptional<T> = IsAny<T> extends true ? false : T extends { [isOptional]: any } ? true : false;
-// Optional with no default: the one kind a reader may find undefined.
 type IsUndefinedWhenOmitted<T> = HasDefault<T> extends true ? false : IsOptional<T>;
 type StripDefault<T> = T extends { [hasDefault]: infer U } ? U : T;
 type StripOptional<T> = T extends { [isOptional]: infer U } ? U | undefined : T;
@@ -197,8 +194,6 @@ function applyDefaultsRec(value: any, type: any): any {
   return applyDefaultsAt(value, Object.keys(shape), (key) => shape[key]);
 }
 
-// Realm-independent: any realm's Array.prototype is an array, and any realm's
-// Object.prototype (or a null-prototype base) has no prototype of its own.
 function isPlainData(value: object): boolean {
   const prototype = Object.getPrototypeOf(value);
   if (Array.isArray(value)) {

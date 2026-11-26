@@ -74,8 +74,6 @@ export function asyncComputed<T>(
       fn();
       completed = true;
     } finally {
-      // A result/error observer can request the next run synchronously. The
-      // previous settlement must not clear that run's loading state.
       if (runId === settlingRun || disposed) {
         try {
           endRun();
@@ -194,8 +192,6 @@ export function asyncComputed<T>(
   read.error = () => error();
   read.refresh = () => {
     if (disposed) return Promise.resolve();
-    // Invalidate the old result before the queued runner can start: its promise
-    // may already have a settlement ahead of that runner in the microtask queue.
     runId++;
     inFlight = true;
     if (runner.running) {

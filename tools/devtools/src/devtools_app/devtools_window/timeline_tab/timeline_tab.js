@@ -9,7 +9,6 @@ export class TimelineTab extends Component {
     onWillStart(() => this.timeline.loadChannels());
   }
 
-  // A scheduler frame starts a group: what follows ran in that frame.
   isFrame(event) {
     return event.channel === "scheduler" && event.message.startsWith("frame");
   }

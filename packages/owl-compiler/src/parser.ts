@@ -315,10 +315,6 @@ function wrapping<T extends AST>(ast: T, content: AST | null): T {
   return ast;
 }
 
-// The descendants of el carrying one of the attributes, in document order.
-// A selector would say the same, but jsdom, which compiles templates on
-// the server and in the type check, spends about a millisecond on each
-// querySelectorAll of a template.
 function descendantsWithAttribute(el: Element, ...names: string[]): Element[] {
   return [...el.getElementsByTagName("*")].filter((node) =>
     names.some((n) => node.hasAttribute(n))

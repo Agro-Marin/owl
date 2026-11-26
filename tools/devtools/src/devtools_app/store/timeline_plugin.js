@@ -1,12 +1,9 @@
 import { Plugin, signal, proxy, plugin } from "@odoo/owl";
 import { StorePlugin, evalFunctionInWindow } from "./store";
 
-// The newest events kept: a long recording drops its oldest.
 const MAX_EVENTS = 20000;
 const DEFAULT_CHANNELS = ["scheduler", "fiber", "lifecycle", "error"];
 
-// The timeline: the page's owl debug channels, recorded while the panel asks
-// (owl_devtools_global_hook.js, startTimeline).
 export class TimelinePlugin extends Plugin {
   events = signal(proxy([]));
   recording = signal(false);

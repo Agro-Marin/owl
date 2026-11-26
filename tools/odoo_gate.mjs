@@ -112,8 +112,6 @@ function prepareOdoo(label) {
   git(odoo, "worktree", "add", "--detach", dir, "HEAD");
   worktrees.push(dir);
   symlinkSync(join(odoo, "node_modules"), join(dir, "node_modules"));
-  // The shared native extension is fresh for the working tree of the checkout it
-  // was built from: give the worktree the same crate sources.
   cpSync(join(odoo, "crates"), join(dir, "crates"), {
     recursive: true,
     force: true,

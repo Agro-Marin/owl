@@ -8,78 +8,33 @@ import {
 import type { CustomDirectives } from "./index";
 import { AST, ASTComponent, ASTDomNode, ASTType, parse } from "./parser";
 
-// A template's type shadow: TypeScript that holds each of its expressions
-// where the template evaluates it, `this` typed as the component class, so a
-// type checker reports what the template reads that the component does not
-// have. Its control flow mirrors the template's (t-if is an if, t-foreach a
-// loop over what the runtime iterates), so narrowing and loop variables are
-// typed as the runtime sees them. It is never run.
 
 export interface TypeShadowOptions {
-  // The TypeScript type of the component the template renders, as an
   // expression in the shadow's file: `import("@web/x").X`, or a name the
-  // caller's file declares.
   componentType: string;
-  // The function's name; a valid identifier.
   functionName: string;
-  // The type of the app's globalValues, which a template reads as
-  // `__globals__.<name>` (a bare name is never one of them: it reads the
-  // template's own variables). Without it, `__globals__` is undeclared, as
-  // it is at runtime in an app that has none.
   globalsType?: string;
-  // The app's custom directives, which the compiler applies before parsing.
   customDirectives?: CustomDirectives;
-  // The template a static t-call names, as the app would render it, or null
-  // when the app has none by that name. A t-call renders its callee in the
-  // caller's context, so the shadow writes the callee where it is called:
-  // its reads are checked against the caller's component and variables.
-  // Without it, a callee is not followed.
   getTemplate?: (name: string) => string | Element | null;
-  // The templates an interpolated t-call may render
-  // (`{{ this.constructor.rowTemplate }}`), by name, each written in place
-  // as a static callee is. Without it, such a call is not followed.
   dynamicCallees?: (name: string) => string[];
-  // The type of `this.props`, where it is not the component type's own
-  // (an Odoo component's props field is typed any; OWL validates the static
-  // schema): the shadow reads `this.props` as a value of it, and `this`
-  // keeps the component type whole, its private members included.
   propsType?: string;
-  // The type of the variables the template is rendered with, where it is
-  // rendered with some (renderToString's context, a tooltip's info): each
-  // variable it reads is a property of it. Without it, a variable the
-  // template does not set is undeclared.
   variablesType?: string;
 }
 
 export interface TypeShadow {
-  // The function's source, without the prelude.
   code: string;
-  // For each line of `code`, what in the template it comes from, or null.
   origins: (string | null)[];
-  // For each line of `code`, the attribute it reads as the template writes
-  // it, or null: what an editor looks for to place a diagnostic, since the
-  // parsed template keeps no position.
   sources: (ShadowSource | null)[];
-  // The static t-calls whose callee getTemplate did not find: the app
-  // throws rendering them.
   missingCalls: string[];
-  // The callees written in place, each once.
   callees: string[];
 }
 
 export interface ShadowSource {
   attribute: string;
   value: string;
-  // The called template the attribute is written in, when it is not the
-  // checked template itself.
   template?: string;
 }
 
-// What every shadow refers to: declared once per checked file. A handler is
-// typed as a method, whose parameter is checked both ways: one that declares
-// what it knows of the event (PointerEvent & { target: HTMLImageElement }) is
-// accepted, one that expects another event is not. A bare name
-// reads the template's variables only: the root context is { this, __owl__ }.
 export const TYPE_SHADOW_PRELUDE = `type __OwlLoopKey<C> = 0 extends 1 & C ? any
   : C extends readonly (infer T)[] ? T
   : C extends ReadonlyMap<infer K, unknown> ? K
@@ -106,9 +61,6 @@ declare function __owlWith<T>(context: T, body: (this: T) => void): void;
 
 const VARIABLE_RE = /^[\p{ID_Start}_$][\p{ID_Continue}$‌‍]*$/u;
 
-// A template variable may be named as a word TypeScript reserves (a t-call
-// passing class="..."): an expression reads it as ctx["class"]. The shadow
-// writes it under a name of its own.
 const KEYWORDS = new Set(
   (
     "break,case,catch,class,const,continue,default,do,else,enum,export,extends,finally,for," +
@@ -121,18 +73,11 @@ function variable(name: string): string {
   return KEYWORDS.has(name) ? `__owlVar_${name}` : name;
 }
 
-// The template variables the expressions written meanwhile read where no
-// open scope from readsFrom on binds them, while a callee (or a template
-// rendered with variables) is being written.
 let reads: Set<string> | null = null;
 let readsFrom = 0;
 let writer: ShadowWriter | null = null;
-// Whether `this.props` is read as __owlProps: outside a t-call-context
-// callee, whose `this` is its context.
 let aliasProps = false;
 
-// The expression as TypeScript reads it. An object literal may hold `this` as
-// a shorthand key, which processExpr expands and JavaScript does not.
 function shadowExpr(expr: string): string {
   if (reads && writer) {
     const scopes = writer.scopes.slice(readsFrom);
@@ -212,12 +157,9 @@ class ShadowWriter {
   origins: (string | null)[] = [];
   sources: (ShadowSource | null)[] = [];
   depth = 1;
-  // The t-calls being written, innermost last: a callee calling a template
-  // already on it (a tree drawing its children) is not written again.
   calls: string[] = [];
   missingCalls: string[] = [];
   callees = new Set<string>();
-  // The template variables each open block declares, outermost first.
   scopes: Set<string>[] = [new Set()];
 
   constructor(options: TypeShadowOptions) {
@@ -238,7 +180,6 @@ class ShadowWriter {
     this.scopes.push(new Set());
   }
 
-  // The next branch of an if chain: `} else {` closes a block and opens one.
   branch(code: string, origin: string | null, source: ShadowSource | null = null) {
     this.depth--;
     this.scopes.pop();
@@ -266,8 +207,6 @@ class ShadowWriter {
     }
   }
 
-  // A prop, a slot's or a t-slot's attribute, as propEntry reads it: with
-  // .translate it is text, with .bind a function bound to the component.
   props(props: { [name: string]: string } | null, where: string) {
     for (const prop in props || {}) {
       const value = props![prop];
@@ -284,11 +223,6 @@ class ShadowWriter {
     }
   }
 
-  // An arrow written in the template is typed by the event: its
-  // currentTarget is the listener's element, and so is its target where
-  // nothing inside it can be (an <input>, a <textarea>, a <select>'s change
-  // and input). A method brings its own parameter type, checked against the
-  // event with its targets left to what the method declares of them.
   handlers(on: { [event: string]: string } | null, where: string, tag: string | null = null) {
     for (const key in on || {}) {
       const handler = on![key];
@@ -314,9 +248,6 @@ class ShadowWriter {
   }
 }
 
-// The names t-set binds in a context: the runtime's ctx is one object per
-// template, loop iteration and slot, so a t-set inside a t-if is read by what
-// follows the t-if. Declared where the context starts, they are typed any.
 function collectSetNames(ast: AST | null, names: Set<string>) {
   if (!ast) {
     return;
@@ -350,8 +281,6 @@ function collectSetNames(ast: AST | null, names: Set<string>) {
     case ASTType.TTranslationContext:
       collectSetNames(ast.content, names);
       break;
-    // A loop, a call's body and a component's slots each start a context of
-    // their own.
   }
 }
 
@@ -372,8 +301,6 @@ function describe(ast: ASTDomNode | ASTComponent): string {
   return ast.type === ASTType.DomNode ? `<${ast.tag}>` : `<${ast.name}>`;
 }
 
-// The templates a t-call renders: the one its static name names, or those
-// dynamicCallees gives for an interpolated one; none being written already.
 function calleesOf(w: ShadowWriter, ast: { name: string }): { name: string; ast: AST }[] {
   const { getTemplate, dynamicCallees, customDirectives } = w.options;
   if (!getTemplate) {
@@ -457,8 +384,6 @@ function emit(w: ShadowWriter, ast: AST | null): void {
       return;
     }
     case ASTType.TSet: {
-      // A text body (defaultValue) is a translated string, the value's
-      // fallback when there is a t-value: there is nothing in it to read.
       const origin = `t-set="${ast.name}"`;
       if (ast.value) {
         w.line(`${variable(ast.name)} = ${shadowExpr(ast.value)};`, origin, {
@@ -473,8 +398,6 @@ function emit(w: ShadowWriter, ast: AST | null): void {
       const elem = ast.elem;
       const origin = `t-foreach="${ast.collection}" t-as="${elem}"`;
       const source = { attribute: "t-foreach", value: ast.collection };
-      // The collection is read outside the loop, as the runtime reads it:
-      // `t-foreach="item.children" t-as="item"` reads the enclosing item.
       w.open("{", null);
       w.line(`const __owlItems = __owlLoop(${shadowExpr(ast.collection)});`, origin, source);
       w.open(`for (const [${variable(elem)}, ${elem}_value] of __owlItems) {`, origin);
@@ -520,9 +443,6 @@ function emit(w: ShadowWriter, ast: AST | null): void {
         return;
       }
       w.open("{", origin, source);
-      // Each attribute is a variable of the callee's context, as propEntry
-      // reads it, evaluated in the caller's: `record="record"` reads the
-      // caller's record.
       for (const [key, value] of attrs) {
         const [name, suffix] = key.split(".");
         const expr =
@@ -545,8 +465,6 @@ function emit(w: ShadowWriter, ast: AST | null): void {
         const componentType = w.componentType;
         let savedAlias = aliasProps;
         if (ast.context) {
-          // The callee's `this` is the context, and its variables are the
-          // attributes alone: none of the caller's reaches it.
           w.line(`const __owlContext = ${shadowExpr(ast.context)};`, `${origin} t-call-context`, {
             attribute: "t-call-context",
             value: ast.context,
@@ -564,14 +482,8 @@ function emit(w: ShadowWriter, ast: AST | null): void {
           w.declare(name, `let ${variable(name)} = __owlArg_${name};`, null, null);
           bound.add(name);
         }
-        // A variable the callee reads and the call does not give it is
-        // undefined at runtime, read as an optional argument (t-if="group"):
-        // typed any, since a guard would narrow undefined to never and report
-        // the branch it guards. It is checked in the calls that give it.
         const at = w.lines.length;
         const depth = w.depth;
-        // With a context, none of the caller's variables reaches it: only
-        // what its own block binds counts.
         const [savedReads, savedFrom] = [reads, readsFrom];
         reads = new Set();
         readsFrom = ast.context ? w.scopes.length - 1 : 0;

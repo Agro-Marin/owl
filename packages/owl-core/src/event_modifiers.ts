@@ -1,8 +1,5 @@
 import { OwlError } from "./owl_error";
 
-// Named before the objects that hold them: a module-level read of a property
-// (`EventModifier.CAPTURE`) is a possible side effect to a bundler, which then
-// keeps the object in every bundle importing anything from this package.
 const CAPTURE = 32;
 const PASSIVE = 64;
 const SYNTHETIC = 128;

@@ -1,9 +1,5 @@
 import { batch, computed, effect, immediateEffect, selector, signal } from "../src";
 
-// D.1 of the best-in-class plan: what a write costs, counted instead of timed.
-// Each shape is held to the computed evaluations and effect runs one write (or
-// batch) causes after the graph is built; every budget is the minimum the
-// shape needs, so a change to one is a change to what the reactivity does.
 
 interface Counts {
   evaluations: number;

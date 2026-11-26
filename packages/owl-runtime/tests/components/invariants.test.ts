@@ -4,13 +4,9 @@ import { Scheduler } from "../../src/rendering/scheduler";
 import { STATUS } from "../../src/status";
 import { makeDeferred, makeTestFixture, nextTick } from "../helpers";
 
-// The `invariant` debug channel's checks (B.2 of the best-in-class plan), each
-// shown to fire on the state it forbids. The state is corrupted by hand: no
-// correct sequence of renders reaches it, which is what the checks assert.
 
 let fixture: HTMLElement;
 
-// toThrow(/re/) also passes when undefined is thrown: the error is checked whole.
 function frameError(scheduler: Scheduler): unknown {
   try {
     scheduler.processTasks();
@@ -34,8 +30,6 @@ class Leaf extends Component {
   props = props();
 }
 
-// A mounted root with a pass waiting on a child's onWillUpdateProps, its task
-// kept by the scheduler, which no frame has processed yet.
 async function waitingPass() {
   const load = makeDeferred();
   class Slow extends Component {

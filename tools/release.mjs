@@ -7,12 +7,10 @@ import { checkNodeVersion, ROOT } from "./workspace.mjs";
 export const PACKAGES = ["owl", "owl-compiler", "owl-core", "owl-runtime"];
 export const VERSION_FILE = "packages/owl-runtime/src/version.ts";
 export const CHANGELOG = "doc/v3/owl/changelog_marin.md";
-// The upstream release commit the fork starts from (`[REL] v3.0.0-alpha.49`).
 export const FORK_BASE = "4bd42fe7";
 
 const VERSION_RE = /^(\d+)\.(\d+)\.(\d+)(?:-([0-9A-Za-z.-]+))?$/;
 
-// Semver precedence (https://semver.org/#spec-item-11).
 export function compareVersions(a, b) {
   const [x, y] = [VERSION_RE.exec(a), VERSION_RE.exec(b)];
   if (!x || !y) {
@@ -45,8 +43,6 @@ export function compareVersions(a, b) {
   return 0;
 }
 
-// The docs site (vitepress) reads Markdown as a Vue template: a subject's `<t>`
-// would open an element and its `{{` an interpolation.
 function escapeForVue(text) {
   return text.replaceAll("<", "&lt;").replaceAll(">", "&gt;").replaceAll("{{", "&#123;&#123;");
 }
@@ -146,7 +142,6 @@ export async function release({ root = ROOT, version, date, base = FORK_BASE, lo
     ? readFileSync(changelogPath, "utf8").replace(/^# .*\n\n?/, "")
     : "";
   mkdirSync(dirname(changelogPath), { recursive: true });
-  // Written as check-formatting (a verify step) reads it: wrapped by prettier.
   const { format, resolveConfig } = await import("prettier");
   const changelog = `# Changelog of the 3.0-marin fork\n\n${changelogSection(version, date, subjects)}\n${existing}`;
   writeFileSync(

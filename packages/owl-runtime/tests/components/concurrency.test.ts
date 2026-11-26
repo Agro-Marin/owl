@@ -4319,8 +4319,6 @@ test("a delayed render of a child fiber its pass recycled since is not resumed",
   await nextTick();
   r.state.n = 3;
   await nextTick();
-  // C's delayed render was abandoned when R's render recycled its fiber: it
-  // left the scheduler then (31eb9fdc), and only R's render waits.
   expect(lastScheduler.delayedRenders.map((f) => f.node.componentName)).toEqual(["R"]);
   slow.resolve();
   await nextTick();

@@ -12,8 +12,6 @@ export function mutantKey({ tool, file, line, operator, original, replacement })
   return [tool, file, line, operator, normalize(original), normalize(replacement)].join("\u0000");
 }
 
-// How far an entry may have moved since it was written: edits above it shift
-// its line, and an equivalent mutant is the same mutant a few lines away.
 export const LINE_TOLERANCE = 80;
 
 function textKey({ tool, file, operator, original, replacement }) {
@@ -40,9 +38,6 @@ export function loadEquivalents(path = EQUIVALENTS_FILE) {
   return map;
 }
 
-// The entry for a mutant: the same text at the same line, else the unmatched
-// one nearest its line within LINE_TOLERANCE. A matched entry records the line
-// it now sits at (writeEquivalentLines saves them).
 export function isEquivalent(equivalents, mutant) {
   const candidates = (equivalents.get(textKey(mutant)) ?? []).filter((entry) => !entry.matched);
   let best = null;
@@ -65,8 +60,6 @@ export function staleEquivalents(equivalents, files, tools) {
     .filter((entry) => files.includes(entry.file) && tools.includes(entry.tool) && !entry.matched);
 }
 
-// Moves each matched entry to the line its mutant was found at, so the next
-// run matches exactly; returns how many moved.
 export function writeEquivalentLines(path = EQUIVALENTS_FILE) {
   if (loaded?.path !== path) {
     return 0;

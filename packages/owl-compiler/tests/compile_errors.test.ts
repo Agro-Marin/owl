@@ -9,8 +9,6 @@ function messageOf(template: string | Element, name?: string): string {
   throw new Error("compiled");
 }
 
-// One template per error the parser, the code generator and the expression
-// tokenizer throw, with the message a developer reads.
 const CORPUS: [string, string][] = [
   ['<div t-custom-x="1"/>', 'Custom directive "x" is not defined (in template "c")'],
   ['<div t-custom="1"/>', "Unknown QWeb directive: 't-custom' (in template \"c\")"],

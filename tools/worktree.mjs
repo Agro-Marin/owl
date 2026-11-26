@@ -4,8 +4,6 @@ import { join } from "node:path";
 
 const PACKAGES = ["owl", "owl-compiler", "owl-core", "owl-runtime"];
 
-// node_modules entries resolve into the checkout they were linked from, except
-// the workspace packages, which must resolve into the worktree's own sources.
 export function linkNodeModules(tree, source) {
   mkdirSync(join(tree, "node_modules"), { recursive: true });
   for (const entry of readdirSync(join(source, "node_modules"))) {

@@ -10,8 +10,6 @@ const SEVERITIES: Record<string, vscode.DiagnosticSeverity> = {
     hint: vscode.DiagnosticSeverity.Hint,
 };
 
-// Runs the configured template type checker and shows its findings where
-// they are written. A run started while another is going replaces it.
 export class TemplateTypeChecker implements vscode.Disposable {
     private readonly diagnostics = vscode.languages.createDiagnosticCollection("owl-templates");
     private readonly status = vscode.window.createStatusBarItem(vscode.StatusBarAlignment.Left);
@@ -115,9 +113,6 @@ export class TemplateTypeChecker implements vscode.Disposable {
             "Click to check again.";
     }
 
-    // A checker runs tsc in a child of its own, which outlives it when only
-    // the checker is killed: on POSIX the checker leads a process group, and
-    // the group goes.
     private stop() {
         const child = this.running;
         this.running = undefined;

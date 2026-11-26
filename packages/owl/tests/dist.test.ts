@@ -63,9 +63,6 @@ describe.each(["@odoo/owl", "@odoo/owl/runtime"])("%s", (entry) => {
   });
 });
 
-// Minified and gzipped (level 9) bytes of what a bundler keeps from each import.
-// A build over its budget fails; one more than 2 % under it fails too, so a
-// saving is written down here and a later regression cannot spend it unseen.
 const SIZE_BUDGETS: [string, string, number][] = [
   ["everything", `export * from "@odoo/owl";`, 61407],
   ["the runtime", `export * from "@odoo/owl/runtime";`, 41985],
@@ -74,8 +71,6 @@ const SIZE_BUDGETS: [string, string, number][] = [
 ];
 
 test.each(SIZE_BUDGETS)("%s stays within its size budget", async (_, code, budget) => {
-  // The build hash, date and version differ per checkout state, build time
-  // and release, and gzip's output by a byte or two with them.
   const built = readFileSync(join(BUILT, "dist/owl.es.js"), "utf8");
   const hash = /var buildHash = "([^"]+)"/.exec(built)![1];
   const date = /date: "([^"]+)"/.exec(built)![1];

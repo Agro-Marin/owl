@@ -11,22 +11,6 @@ import {
   type ReactiveApi,
 } from "./reactivity_model";
 
-// Random programs of signals, computeds (reading computeds, writing signals,
-// creating effects), effects and immediate effects (nested, detached, created
-// untracked, disposed, by their owner or by any effect), batches, writes from
-// effects and getters, and promise callbacks queued among them, run on Owl
-// and on the reference model of reactivity_model.ts: the two logs (which
-// effect or computed ran, what it read, when a promise callback ran) must be
-// equal. A failure prints the seed and the program reduced to what still
-// fails.
-//
-//   OWL_REACTIVITY_CASES=10000  how many programs (default 2000)
-//   OWL_REACTIVITY_SEED=n       the first seed (default 1)
-//   OWL_REACTIVITY_BUILD=path   also run them on a build (an owl.es.js); with
-//                               OWL_REACTIVITY_BUILD_MODE=af18b4f5, programs
-//                               af18b4f5 runs as the model says, against the
-//                               model in af18b4f5's mode (that build is the
-//                               ordering contract the series keeps)
 
 const CASES = Number(process.env.OWL_REACTIVITY_CASES || 2000);
 const FIRST_SEED = Number(process.env.OWL_REACTIVITY_SEED || 1);

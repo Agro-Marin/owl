@@ -1,9 +1,5 @@
 import * as path from "path";
 
-// What a template type checker prints (Odoo's
-// `node tooling/typing/template_types.mjs --json`): each finding of tsc in a
-// template's type shadow, placed at the attribute it comes from. Lines and
-// columns count from 1; the end is exclusive.
 export interface Finding {
     file?: string | null;
     line?: number;
@@ -20,7 +16,6 @@ export interface Report {
     findings: Finding[];
 }
 
-// A finding as an editor places it: lines and columns from 0.
 export interface PlacedFinding {
     startLine: number;
     startColumn: number;
@@ -38,8 +33,6 @@ export function parseReport(stdout: string): Report {
     return report;
 }
 
-// The findings by absolute file; a relative one is read from the checker's
-// working directory. One without a place is counted, not shown.
 export function placeFindings(
     report: Report,
     cwd: string,

@@ -1,6 +1,5 @@
 type EventBusListener = ((event: CustomEvent) => void) | EventListenerObject | null;
 
-// trigger() dispatches a CustomEvent: a listener receives one, its payload as `detail`.
 export interface EventBus {
   addEventListener(
     type: string,

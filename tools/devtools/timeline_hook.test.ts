@@ -7,8 +7,6 @@ const HOOK = readFileSync(
   "utf8"
 );
 
-// The page's owl, as the devtools see it through window.__OWL_DEVTOOLS__,
-// with its debug channels recorded in `channels` and `sink`.
 function pageWithOwl(withDebugApi = true) {
   const dom = new JSDOM("<!doctype html><body></body>", { runScripts: "outside-only" });
   const window = dom.window as any;
