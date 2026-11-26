@@ -10,7 +10,6 @@ import { AST, ASTComponent, ASTDomNode, ASTType, parse } from "./parser";
 
 
 export interface TypeShadowOptions {
-  // expression in the shadow's file: `import("@web/x").X`, or a name the
   componentType: string;
   functionName: string;
   globalsType?: string;

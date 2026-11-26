@@ -7,7 +7,6 @@ import { buildHash, SOURCES } from "../packages/owl/build_hash.mjs";
 import { checkNodeVersion, ROOT, scratchDir, SIBLING_ODOO } from "./workspace.mjs";
 
 export const FILES = ["owl.es.js", "owl.runtime.es.js", "owl.compiler.es.js"];
-// The declarations of @odoo/owl and @odoo/owl/compiler, which Odoo's tsconfig
 export const TYPE_FILES = [
   "types/owl.d.ts",
   "types/compiler.d.ts",

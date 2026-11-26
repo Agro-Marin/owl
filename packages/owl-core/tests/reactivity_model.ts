@@ -403,7 +403,6 @@ interface ModelComputation {
 }
 
 export interface ModelOptions {
-  // af18b4f5's deliberate differences, and one defect the generated programs
   af18b4f5?: boolean;
   trace?: (message: string) => void;
 }

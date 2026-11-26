@@ -289,7 +289,6 @@ function bindingNames(name, out) {
   return out;
 }
 
-// a class member. Module-level names are not receivers: swapping one global map for another is
 function receiversInScope(node, position) {
   const names = new Set();
   let thisReachable = true;
