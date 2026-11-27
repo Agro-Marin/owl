@@ -1,7 +1,5 @@
 #!/usr/bin/env python3
 
-"""Simple HTTP server for the assembled site in _site/."""
-
 import os
 import threading
 import time
@@ -13,9 +11,6 @@ SITE_DIR = os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(os.path.
 
 
 class NoCacheHandler(SimpleHTTPRequestHandler):
-    """Serves the site and strips the /owl/ prefix so the local layout matches
-    GitHub Pages (where the repo is served under /owl/)."""
-
     def __init__(self, *args, **kwargs):
         super().__init__(*args, directory=SITE_DIR, **kwargs)
 

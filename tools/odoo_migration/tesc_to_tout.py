@@ -1,22 +1,3 @@
-"""Rewrite OWL `t-esc` to `t-out` in an Odoo addons tree.
-
-Scope: every `*/static/**/*.xml` and every xml`...` tagged template in
-`*/static/**/*.js`, excluding the vendored `static/lib/` and `static/src/o_spreadsheet/`.
-View archs (kanban/activity templates in data XML and in test `arch`
-strings) are compiled by the view compilers, not by OWL, and are left alone.
-
-Renames the attribute, `<attribute name="t-esc">` operations and the
-`@t-esc` references in inheritance XPaths, so
-a parent template and the templates locating elements in it stay in sync;
-run it on every repo that inherits the templates, in the same change.
-
-Requires owl >= 2.8-marin 42a915b1 (t-out renders non-block objects as text).
-Behaviour changes that remain: a Markup value renders as HTML instead of
-escaped source, and a body default no longer replaces `false`.
-
-    python tesc_to_tout.py [--check] ROOT...
-"""
-
 import argparse
 import pathlib
 import re

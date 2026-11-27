@@ -197,10 +197,6 @@ def prev_non_whitespace(tokens, i):
 
 
 class ExpressionCompiler:
-    """
-    Compiles JavaScript expressions found inside XML templates, prefixing
-    component-scoped variables with `this.`.
-    """
     def __init__(self, warnings_list: list):
         self.warnings = warnings_list
         self.node_vars = set()
@@ -401,12 +397,6 @@ class ComponentRootTemplate(Template):
 
 
 class VariableAggregator:
-    """
-        Traverses XML templates, aggregating variables per fragment. The implementation
-        does not take nested inherits or t-call vars into account on purpose (which we handle
-        with warning).
-    """
-
     def __init__(self, component_templates: list[str] = list(), is_testing: bool = False):
         self.all_templates = defaultdict()
         self.duplicated_template_name = defaultdict()
@@ -588,19 +578,6 @@ DIRECTIVES = [
 
 
 class TemplateCompiler:
-    """
-    Traverses XML templates to prefix component-scoped variables with `this.` file per file.
-
-    It relies on precompiled template metadata dictionaries (variables, inheritance chain..)
-    built with the VariableAggregator.
-
-    Attributes:
-        path: str: The path of the file we are procesing
-        modules: list[str] - Process only templates with t-name or t-inherit starting with modules[x]*
-        aggregator: VariableAggregator - template metadata
-        excluded_templates: set[str] - List of template names to skip (also skip all template childs - except dynamic t-calls one)
-    """
-
     def __init__(
             self,
             path: str,

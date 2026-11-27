@@ -367,8 +367,6 @@ class JSTooling:
 
 
 class MigrationCollector:
-    """Collects logs from multiple sub-functions and pushes them to FileManager."""
-
     def __init__(self, file_manager):
         self.file_manager = file_manager
         self.reports = []
