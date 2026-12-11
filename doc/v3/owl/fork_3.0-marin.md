@@ -19,6 +19,18 @@ from separate tasks waiting for a frame (a hidden tab) do not trip. The other
 runtime fixes of `v3.0.0-alpha.50` and `v3.0.0-beta.1` (an index write growing
 an array, notifying after a computation throws, a select's value set after its
 child options, an effect disposed while it runs) the fork had made already.
+Through upstream `c809bec5` (`[REL] v3.0.0-beta.3`) it adapts the runtime fixes
+it lacked: a plugin manager publishes `ready` before its first batch starts; a
+plugin gets a dependency its own manager is about to start, not a parent's; a
+text equal in another `String` object leaves the text node alone; a keyed list
+removes an old head or tail missing from the new list before matching, so the
+children that keep their order are not moved; `useListener` keeps the event it
+is attached during only weakly; a mounted root drops the fiber of its first
+render. Upstream's fixes to `t-call` bodies, slots and `t-set` render keys, to
+the notification of every atom of a proxy write, and to expressions the fork
+had made already. Its other changes are not taken: `t-esc`, an unknown
+directive and an unprovided plugin dependency stay accepted, as Odoo's
+templates and plugins rely on them.
 Its compatibility hooks, `t-slot`, `status()` and `Plugin.__owl__` remain
 supported. A failed effect's first run
 is disposed even when it has an owner; a self-writing `useOnChange` keeps the
