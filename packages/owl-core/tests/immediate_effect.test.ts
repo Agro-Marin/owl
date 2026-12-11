@@ -1,5 +1,10 @@
 import { computed, immediateEffect, effect, proxy, signal, untrack } from "../src";
-import { captureUnhandledRejections, expectSpy, waitSchedulerThenMicroTick } from "./helpers";
+import {
+  captureUnhandledRejections,
+  expectSpy,
+  waitScheduler,
+  waitSchedulerThenMicroTick,
+} from "./helpers";
 
 describe("immediateEffect", () => {
   test("immediateEffect runs directly", () => {
@@ -524,5 +529,117 @@ describe("while computeds are brought up to date", () => {
     s.set(1);
     await waitSchedulerThenMicroTick();
     expect(log).toEqual([]);
+  });
+});
+
+describe("a write that notifies several keys", () => {
+  test("an immediate effect that throws on a new key does not stop the notification of the key", async () => {
+    const p = proxy({} as Record<string, number>);
+    const seen: (number | undefined)[] = [];
+    immediateEffect(() => {
+      if (Object.keys(p).length === 1) {
+        throw new Error("keys");
+      }
+    });
+    effect(() => {
+      seen.push(p.a);
+    });
+    expect(() => (p.a = 1)).toThrow("keys");
+    await waitScheduler();
+    expect(seen).toEqual([undefined, 1]);
+  });
+
+  test("an immediate effect that throws on an array length does not stop the notification of the dropped indices", async () => {
+    const p = proxy([1, 2]);
+    const seen: (number | undefined)[] = [];
+    immediateEffect(() => {
+      if (p.length === 0) {
+        throw new Error("length");
+      }
+    });
+    effect(() => {
+      seen.push(p[1]);
+    });
+    expect(() => (p.length = 0)).toThrow("length");
+    await waitScheduler();
+    expect(seen).toEqual([2, undefined]);
+  });
+
+  test("an immediate effect that throws on clear does not stop the notification of the keys", async () => {
+    const p = proxy(new Map([["a", 1]]));
+    const seen: (number | undefined)[] = [];
+    immediateEffect(() => {
+      if (p.size === 0) {
+        throw new Error("clear");
+      }
+    });
+    effect(() => {
+      seen.push(p.get("a"));
+    });
+    expect(() => p.clear()).toThrow("clear");
+    await waitScheduler();
+    expect(seen).toEqual([1, undefined]);
+  });
+
+  test("an immediate effect that throws on a deleted key does not stop the notification of the key", async () => {
+    const p = proxy({ a: 1 } as Record<string, number>);
+    const seen: (number | undefined)[] = [];
+    immediateEffect(() => {
+      if (Object.keys(p).length === 0) {
+        throw new Error("keys");
+      }
+    });
+    effect(() => {
+      seen.push(p.a);
+    });
+    expect(() => delete p.a).toThrow("keys");
+    await waitScheduler();
+    expect(seen).toEqual([1, undefined]);
+  });
+
+  test("an immediate effect that throws on a new key of a Map does not stop the notification of the key", async () => {
+    const p = proxy(new Map<string, number>());
+    const seen: (number | undefined)[] = [];
+    immediateEffect(() => {
+      if (p.size === 1) {
+        throw new Error("size");
+      }
+    });
+    effect(() => {
+      seen.push(p.get("a"));
+    });
+    expect(() => p.set("a", 1)).toThrow("size");
+    await waitScheduler();
+    expect(seen).toEqual([undefined, 1]);
+  });
+
+  test("an immediate effect that throws on a new key of a Set does not stop the notification of the key", async () => {
+    const p = proxy(new Set<string>());
+    const seen: boolean[] = [];
+    immediateEffect(() => {
+      if (p.size === 1) {
+        throw new Error("size");
+      }
+    });
+    effect(() => {
+      seen.push(p.has("a"));
+    });
+    expect(() => p.add("a")).toThrow("size");
+    await waitScheduler();
+    expect(seen).toEqual([false, true]);
+  });
+
+  test("an immediateEffect reading a new key and its value runs once per write", () => {
+    const p = proxy({} as Record<string, number>);
+    const value = computed(() => p.a);
+    const seen: [number, number | undefined][] = [];
+    immediateEffect(() => {
+      seen.push([Object.keys(p).length, value()]);
+    });
+    p.a = 1;
+    expect(seen).toEqual([
+      [0, undefined],
+      [1, 1],
+    ]);
   });
 });

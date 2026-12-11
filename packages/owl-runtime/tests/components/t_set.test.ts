@@ -359,4 +359,25 @@ describe("a t-set body in an attribute is its string at render", () => {
       '<div><p data-v="v1"></p><p data-w="v1"></p></div>',
     ]);
   });
+
+  test("t-set with a component in body, in nested loops", async () => {
+    class Child extends Component {
+      static template = xml`<i><t t-out="this.props.v"/></i>`;
+      props = props(["v"]);
+    }
+    class Comp extends Component {
+      static template = xml`
+        <div>
+          <t t-foreach="[1, 2]" t-as="i" t-key="i">
+            <t t-foreach="[1]" t-as="j" t-key="j">
+              <t t-set="v"><Child v="i"/></t>
+              <t t-out="v"/>
+            </t>
+          </t>
+        </div>`;
+      static components = { Child };
+    }
+    await mount(Comp, fixture);
+    expect(fixture.innerHTML).toBe("<div><i>1</i><i>2</i></div>");
+  });
 });

@@ -2329,4 +2329,61 @@ describe("the context a slot renders in", () => {
     await nextTick();
     expect(fixture.innerHTML).toBe("<div><i>B</i></div>");
   });
+
+  test("slot with a component in nested loops", async () => {
+    class Child extends Component {
+      static template = xml`<i>child</i>`;
+    }
+    class Slotter extends Component {
+      static template = xml`
+        <div>
+          <t t-foreach="[1, 2]" t-as="i" t-key="i">
+            <t t-foreach="[1]" t-as="j" t-key="j"><t t-call-slot="default"/></t>
+          </t>
+        </div>`;
+    }
+    class Parent extends Component {
+      static template = xml`<Slotter><Child/></Slotter>`;
+      static components = { Child, Slotter };
+    }
+    await mount(Parent, fixture);
+    expect(fixture.innerHTML).toBe("<div><i>child</i><i>child</i></div>");
+  });
+
+  test("default content and slot content do not share components", async () => {
+    const created: string[] = [];
+    class Item extends Component {
+      static template = xml`<i><t t-out="this.props.v"/></i>`;
+      props = props();
+      setup() {
+        created.push(this.props.v);
+      }
+    }
+    class Box extends Component {
+      static template = xml`<t t-call-slot="default"><Item v="'d'"/></t>`;
+      static components = { Item };
+    }
+    class Middle extends Component {
+      static template = xml`<Box slots="this.props.show ? this.props.slots : {}"/>`;
+      static components = { Box };
+      props = props();
+    }
+    class Parent extends Component {
+      static template = xml`<Middle show="this.state.show"><Item v="'s1'"/><Item v="'s2'"/></Middle>`;
+      static components = { Middle, Item };
+      state = proxy({ show: true });
+    }
+
+    const parent = await mount(Parent, fixture);
+    expect(fixture.innerHTML).toBe("<i>s1</i><i>s2</i>");
+    expect(created.splice(0)).toEqual(["s1", "s2"]);
+    parent.state.show = false;
+    await nextTick();
+    expect(fixture.innerHTML).toBe("<i>d</i>");
+    expect(created.splice(0)).toEqual(["d"]);
+    parent.state.show = true;
+    await nextTick();
+    expect(fixture.innerHTML).toBe("<i>s1</i><i>s2</i>");
+    expect(created.splice(0)).toEqual(["s1", "s2"]);
+  });
 });
