@@ -88,6 +88,7 @@ export class VList {
     let endVn2 = ch2[endIdx2];
 
     let mapping: Map<any, number> | undefined = undefined;
+    let newKeys: Map<any, number> | undefined = undefined;
 
     while (startIdx1 <= endIdx1 && startIdx2 <= endIdx2) {
       if (startVn1 === null) {
@@ -132,6 +133,23 @@ export class VList {
         cMoveBefore.call(endVn1, nextChild, _anchor);
         endVn1 = ch1[--endIdx1];
         startVn2 = ch2[++startIdx2];
+        continue;
+      }
+      newKeys = newKeys || createMapping(ch2, startIdx2, endIdx2);
+      if (!newKeys.has(startKey1)) {
+        if (withBeforeRemove) {
+          beforeRemove.call(startVn1);
+        }
+        cRemove.call(startVn1);
+        startVn1 = ch1[++startIdx1];
+        continue;
+      }
+      if (!newKeys.has(endKey1)) {
+        if (withBeforeRemove) {
+          beforeRemove.call(endVn1);
+        }
+        cRemove.call(endVn1);
+        endVn1 = ch1[--endIdx1];
         continue;
       }
       mapping = mapping || createMapping(ch1, startIdx1, endIdx1);
