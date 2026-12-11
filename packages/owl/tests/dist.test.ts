@@ -64,10 +64,10 @@ describe.each(["@odoo/owl", "@odoo/owl/runtime"])("%s", (entry) => {
 });
 
 const SIZE_BUDGETS: [string, string, number][] = [
-  ["everything", `export * from "@odoo/owl";`, 61407],
-  ["the runtime", `export * from "@odoo/owl/runtime";`, 41985],
+  ["everything", `export * from "@odoo/owl";`, 61529],
+  ["the runtime", `export * from "@odoo/owl/runtime";`, 42121],
   ["the compiler", `import "@odoo/owl/compiler";`, 19954],
-  ["signal alone", `import { signal } from "@odoo/owl/runtime"; console.log(signal);`, 7813],
+  ["signal alone", `import { signal } from "@odoo/owl/runtime"; console.log(signal);`, 7815],
 ];
 
 test.each(SIZE_BUDGETS)("%s stays within its size budget", async (_, code, budget) => {

@@ -171,6 +171,7 @@ export class App extends TemplateSet {
     let resolvePrepared: (() => void) | null = null;
     let destroyed = false;
     let mounted = false;
+    let hasMounted = false;
 
     const prepare = (): Promise<void> => {
       if (preparedPromise) {
@@ -200,6 +201,8 @@ export class App extends TemplateSet {
       preparedPromise = ready;
 
       node.addHook("mounted", () => {
+        hasMounted = true;
+        fiber = null;
         resolve(node.component as InstanceType<T>);
         if (rejectMount) {
           const handlers = nodeErrorHandlers.get(node)!;
@@ -235,7 +238,7 @@ export class App extends TemplateSet {
 
     const root = {
       get prepared() {
-        return fiber ? fiber.counter === 0 && !fibersInError.has(fiber) : false;
+        return hasMounted || (fiber ? fiber.counter === 0 && !fibersInError.has(fiber) : false);
       },
       get destroyed() {
         return destroyed;
