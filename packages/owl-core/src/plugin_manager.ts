@@ -206,6 +206,15 @@ export class PluginManager<TApp extends ScopeApp = ScopeApp> extends Scope<TApp>
     return this.pendingIn(id) !== null;
   }
 
+  startPendingPlugin(id: string): Plugin | null {
+    const pluginConstructor = this.pending.get(id)!;
+    this.pending.delete(id);
+    if (debug.plugin) {
+      debugLog("plugin", `${id} is pending here, started now for a plugin that depends on it`);
+    }
+    return this.startPlugin(pluginConstructor);
+  }
+
   pendingIn(id: string): PluginManager | null {
     for (let manager: PluginManager | null = this; manager; manager = manager.parent) {
       if (manager.pending.has(id)) {
@@ -261,6 +270,10 @@ export class PluginManager<TApp extends ScopeApp = ScopeApp> extends Scope<TApp>
     for (const ctor of fresh) {
       this.pending.set(ctor.id, ctor);
     }
+    const { promise: ready, resolve: settleReady } = Promise.withResolvers<void>();
+    if (!nested) {
+      this.ready = ready;
+    }
 
     const startBatch = (batch: PluginConstructor[]): Promise<unknown> | null => {
       if (this.status >= STATUS.DESTROYED) {
@@ -306,6 +319,12 @@ export class PluginManager<TApp extends ScopeApp = ScopeApp> extends Scope<TApp>
           dropped.map((ctor) => ctor.id)
         );
       }
+      if (!nested) {
+        if (this.ready === ready) {
+          this.ready = readyBefore;
+        }
+        settleReady(readyBefore);
+      }
       throw e;
     }
     if (nested) {
@@ -318,52 +337,56 @@ export class PluginManager<TApp extends ScopeApp = ScopeApp> extends Scope<TApp>
       }
       return;
     }
-    if (this.ready !== readyBefore && this.hasPendingReady) {
+    if (this.ready !== ready && this.hasPendingReady) {
       if (debug.plugin) {
         debugLog("plugin", "a start nested in this one is pending, ready waits for it");
       }
       chain = chain ? Promise.all([chain, this.ready]) : this.ready;
     }
+    this.ready = ready;
     if (!chain) {
       if (this.status < STATUS.MOUNTED) {
         this.status = STATUS.MOUNTED;
       }
+      settleReady();
       return;
     }
     this.hasPendingReady = true;
-    const ready = (this.ready = chain.then(
-      () => {
-        if (debug.plugin) {
-          debugLog("plugin", "ready");
-        }
-        if (this.ready === ready) {
-          this.hasPendingReady = false;
-          if (this.status < STATUS.MOUNTED) {
-            this.status = STATUS.MOUNTED;
-          }
-        }
-      },
-      (e) => {
-        if (debug.plugin) {
-          debugLog("plugin", "start failed, later batches skipped", e);
-        }
-        this.pending.clear();
-        if (this.ready === ready) {
-          this.hasPendingReady = false;
-        }
-        if (this.status >= STATUS.DESTROYED) {
+    settleReady(
+      chain.then(
+        () => {
           if (debug.plugin) {
-            debugLog(
-              "plugin",
-              `${isAbortError(e) ? "abort" : "failure"} after destroy, dropped`,
-              e
-            );
+            debugLog("plugin", "ready");
           }
-          return;
+          if (this.ready === ready) {
+            this.hasPendingReady = false;
+            if (this.status < STATUS.MOUNTED) {
+              this.status = STATUS.MOUNTED;
+            }
+          }
+        },
+        (e) => {
+          if (debug.plugin) {
+            debugLog("plugin", "start failed, later batches skipped", e);
+          }
+          this.pending.clear();
+          if (this.ready === ready) {
+            this.hasPendingReady = false;
+          }
+          if (this.status >= STATUS.DESTROYED) {
+            if (debug.plugin) {
+              debugLog(
+                "plugin",
+                `${isAbortError(e) ? "abort" : "failure"} after destroy, dropped`,
+                e
+              );
+            }
+            return;
+          }
+          throw e;
         }
-        throw e;
-      }
-    ));
+      )
+    );
   }
 }
 

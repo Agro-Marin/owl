@@ -22,7 +22,10 @@ export function usePlugin<T extends PluginConstructor>(pluginType: T): PluginIns
       `Plugin "${id}" is not started yet: its batch waits for the onWillStart of a lower sequence. Use it from a child component, or lower its sequence.`
     );
   }
-  let plugin: Plugin | null = manager.getPlugin(pluginType);
+  let plugin: Plugin | null =
+    isPlugin && pendingIn === manager
+      ? manager.startPendingPlugin(id)
+      : manager.getPlugin(pluginType);
   if (!plugin && !isPlugin && manager.getPluginById(id)) {
     throw new OwlError(
       `Plugin "${id}" is another class with the same id; declare a distinct static id on one of them`

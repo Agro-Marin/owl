@@ -674,6 +674,71 @@ describe("sub plugin managers", () => {
     subManager.startPlugins([ShadowA]);
     expect(subManager.getPluginById<A>("A")!.someFunction()).toBe(123);
   });
+  test("dependency provided again is the local one, whatever the order", () => {
+    class A extends Plugin {}
+    class B extends Plugin {
+      static id = "B";
+      a = plugin(A);
+    }
+
+    const app = new App();
+    const manager = new PluginManager(app);
+    manager.startPlugins([A, B]);
+
+    for (const plugins of [
+      [A, B],
+      [B, A],
+    ]) {
+      const subManager = new PluginManager(app, { parent: manager });
+      subManager.startPlugins(plugins);
+      const a = subManager.getPlugin(A);
+      expect(a).not.toBe(manager.getPlugin(A));
+      expect(subManager.getPlugin(B)!.a).toBe(a);
+    }
+  });
+
+  test("dependency provided again in a later batch is the local one", () => {
+    class A extends Plugin {
+      static id = "A";
+      static sequence = 60;
+    }
+    class B extends Plugin {
+      static id = "B";
+      a = plugin(A);
+    }
+
+    const app = new App();
+    const manager = new PluginManager(app);
+    manager.startPlugins([A]);
+
+    const subManager = new PluginManager(app, { parent: manager });
+    subManager.startPlugins([A, B]);
+    expect(subManager.getPlugin(B)!.a).toBe(subManager.getPlugin(A));
+    expect(subManager.getPlugin(A)).not.toBe(manager.getPlugin(A));
+  });
+
+  test("dependency shadowed by a plugin listed later is the shadowing one", () => {
+    class A extends Plugin {
+      static id = "A";
+      value = 1;
+    }
+    class ShadowA extends Plugin {
+      static id = "A";
+      value = 2;
+    }
+    class B extends Plugin {
+      static id = "B";
+      a = plugin(A);
+    }
+
+    const app = new App();
+    const manager = new PluginManager(app);
+    manager.startPlugins([A]);
+
+    const subManager = new PluginManager(app, { parent: manager });
+    subManager.startPlugins([B, ShadowA]);
+    expect(subManager.getPlugin(B)!.a.value).toBe(2);
+  });
 });
 
 describe("plugins and resources", () => {
@@ -1070,6 +1135,55 @@ describe("plugin sequence", () => {
     await manager.ready;
     expect(steps.splice(0)).toEqual(["feature:setup (data=hello)"]);
     expect(manager.status).toBe(STATUS.MOUNTED);
+    manager.destroy();
+  });
+
+  test("plugins started synchronously see the ready promise of all batches", async () => {
+    const rpc = makeDeferred<string>();
+    const steps: string[] = [];
+    let readyInSetup: Promise<void> | null = null;
+
+    class Foundation extends Plugin {
+      static id = "foundation";
+      static sequence = 10;
+      setup() {
+        readyInSetup = manager.ready;
+        readyInSetup.then(() => steps.push("ready"));
+        onWillStart(() => rpc);
+      }
+    }
+    class Feature extends Plugin {
+      static id = "feature";
+      setup() {
+        steps.push("feature:setup");
+      }
+    }
+
+    const manager = new PluginManager(new App());
+    manager.startPlugins([Feature, Foundation]);
+    expect(readyInSetup).toBe(manager.ready);
+
+    rpc.resolve("hello");
+    await manager.ready;
+    expect(steps).toEqual(["feature:setup", "ready"]);
+    manager.destroy();
+  });
+
+  test("ready is resolved when all plugins start synchronously", async () => {
+    let readyInSetup: Promise<void> | null = null;
+
+    class A extends Plugin {
+      static id = "a";
+      setup() {
+        readyInSetup = manager.ready;
+      }
+    }
+
+    const manager = new PluginManager(new App());
+    manager.startPlugins([A]);
+    expect(manager.status).toBe(STATUS.MOUNTED);
+    expect(readyInSetup).toBe(manager.ready);
+    await manager.ready;
     manager.destroy();
   });
 
