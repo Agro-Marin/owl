@@ -1,5 +1,32 @@
 # Changelog of the 3.0-marin fork
 
+## 3.0.0-marin.10 (2026-12-11)
+
+### FIX
+
+- tools doc link checker, vendor_odoo, owl-runtime tests: npm run verify passes again
+- owl-runtime app: a mounted root drops the fiber of its first render
+- owl-core hooks: useListener keeps the event it is attached during only weakly
+- owl-runtime blockdom list: children that keep their order are not moved when the first and last are removed
+- owl-runtime blockdom text, owl-core markup, props types: a String object is text, compared by its value
+- owl-core plugin manager: ready is published before the first batch starts, and a plugin gets the dependency its own manager is about to start
+
+### IMP
+
+- doc fork page: the fork adapts upstream through v3.0.0-beta.3
+- owl-core, owl-runtime tests: the upstream fixes of v3.0.0-beta.2 and beta.3 the fork had made are pinned by tests
+
+### REF
+
+- owl: remove Python module and class docstrings
+- owl: remove remaining code comments
+- owl: remove Python method docstrings
+- owl: remove code comments
+
+### OTHER
+
+- Remove README files
+
 ## 3.0.0-marin.9 (2026-11-25)
 
 ### FIX
