@@ -325,6 +325,41 @@ describe("hooks", () => {
     expect(fixture.innerHTML).toBe("<span>1</span>");
   });
 
+  test("useListener does not keep alive the event it is attached during", async () => {
+    const { setFlagsFromString } = await import("node:v8");
+    const { runInNewContext } = await import("node:vm");
+    setFlagsFromString("--expose-gc");
+    const gc: () => void = runInNewContext("gc");
+
+    class Child extends Component {
+      static template = xml`<div>child</div>`;
+      setup() {
+        useListener(window, "click", () => {});
+      }
+    }
+    class Parent extends Component {
+      static template = xml`
+        <button t-on-click="() => this.show.set(true)">open</button>
+        <Child t-if="this.show()"/>`;
+      static components = { Child };
+      show = signal(false);
+    }
+
+    await mount(Parent, fixture);
+    const eventRef = (() => {
+      const ev = new MouseEvent("click", { bubbles: true });
+      fixture.getElementsByTagName("button")[0].dispatchEvent(ev);
+      return new WeakRef(ev);
+    })();
+    await nextTick();
+    expect(fixture.innerHTML).toBe("<button>open</button><div>child</div>");
+
+    // a WeakRef target is kept until the end of the current task
+    await new Promise((resolve) => setTimeout(resolve));
+    gc();
+    expect(eventRef.deref()).toBe(undefined);
+  });
+
   test("useListener ignores the event that created its component", async () => {
     const steps: string[] = [];
 

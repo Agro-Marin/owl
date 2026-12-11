@@ -78,9 +78,9 @@ export function setCurrentEvent(ev: Event): void {
 }
 
 function makeListener(handler: (this: any, ev: any) => void): EventListener {
-  const attachedDuring = currentEvent?.deref();
+  const attachedDuring = currentEvent;
   return function (this: EventTarget, ev: Event) {
-    if (ev === attachedDuring) {
+    if (ev === attachedDuring?.deref()) {
       return;
     }
     setCurrentEvent(ev);
