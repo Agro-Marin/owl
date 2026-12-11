@@ -4,7 +4,6 @@ import { Scheduler } from "../../src/rendering/scheduler";
 import { STATUS } from "../../src/status";
 import { makeDeferred, makeTestFixture, nextTick } from "../helpers";
 
-
 let fixture: HTMLElement;
 
 function frameError(scheduler: Scheduler): unknown {

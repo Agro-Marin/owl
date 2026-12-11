@@ -146,7 +146,7 @@ export function remoteBranchesContaining(root, commit) {
     return git(root, "branch", "-r", "--contains", commit)
       .split("\n")
       .map((line) => line.trim())
-      .filter(Boolean);
+      .filter((line) => line && !line.includes(" -> "));
   } catch {
     return [];
   }

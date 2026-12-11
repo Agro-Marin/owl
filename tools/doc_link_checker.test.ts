@@ -45,11 +45,7 @@ export function addMarkdownData(fileData: FileData): void {
 
 function getFiles(filePath: string[] = []): FileData[] {
   if (filePath.length === 0) {
-    const baseFiles: FileData[] = [
-      { name: "README.md", path: [], links: [], sections: [], fullName: "README.md" },
-    ];
-    const rest = getFiles(["doc"]);
-    const result = baseFiles.concat(rest);
+    const result = getFiles(["doc"]);
     result.forEach(addMarkdownData);
     return result;
   }
