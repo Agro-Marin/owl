@@ -2,17 +2,17 @@ import type { VNode } from "./index";
 import { characterDataRemove, characterDataSetData, nodeInsertBefore } from "./dom";
 
 class VText {
-  text: string | String;
+  text: string;
   parentEl?: HTMLElement | undefined;
   el?: any;
 
   constructor(text: string | String) {
-    this.text = text;
+    this.text = toText(text);
   }
 
   mount(parent: HTMLElement, afterNode: Node | null) {
     this.parentEl = parent;
-    const node = document.createTextNode(toText(this.text));
+    const node = document.createTextNode(this.text);
     nodeInsertBefore.call(parent, node, afterNode);
     this.el = node;
   }
@@ -40,13 +40,13 @@ class VText {
   patch(other: VText) {
     const text2 = other.text;
     if (this.text !== text2) {
-      characterDataSetData.call(this.el!, toText(text2));
+      characterDataSetData.call(this.el!, text2);
       this.text = text2;
     }
   }
 
   toString(): string {
-    return "" + toText(this.text);
+    return this.text;
   }
 }
 
@@ -65,6 +65,6 @@ export function toText(value: any): string {
     case "boolean":
       return value ? "true" : "false";
     default:
-      return value || "";
+      return value ? String(value) : "";
   }
 }

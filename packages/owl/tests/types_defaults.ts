@@ -48,6 +48,14 @@ props({ p: t.number().optional(4) });
 props({ p: t.number().optional(() => 4) });
 // @ts-expect-error default must be a number
 props({ p: t.number().optional("4") });
+
+declare const stringObject: String;
+props({ p: t.string().optional(stringObject) });
+props({ p: t.string().optional(() => stringObject) });
+// @ts-expect-error a String object is not a number
+props({ p: t.number().optional(stringObject) });
+// @ts-expect-error a String object is not one of the selection's values
+props({ p: t.selection(["a", "b"]).optional(stringObject) });
 props({ cb: t.function().optional(() => () => {}) });
 // @ts-expect-error a plain function default is rejected (factory form only)
 props({ cb: t.function().optional(() => {}) });
@@ -59,7 +67,9 @@ function _staticPropCheck() {
   assertEq<typeof plain, string>();
   const opt = props.static("opt", t.string().optional());
   assertEq<typeof opt, string | undefined>();
-  void [label, plain, opt];
+  const fromObject = props.static("fromObject", t.string().optional(stringObject));
+  assertEq<typeof fromObject, string>();
+  void [label, plain, opt, fromObject];
 }
 
 function _configCheck() {

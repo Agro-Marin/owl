@@ -22,7 +22,9 @@ export interface Schema<T> {
   readonly type: T;
 }
 
-type DefaultValue<T> = T extends Function ? () => T : T | (() => T);
+type StringLike<T> = [string] extends [T] ? T | String : T;
+
+type DefaultValue<T> = T extends Function ? () => T : StringLike<T> | (() => StringLike<T>);
 
 export interface Type<T> extends Schema<T> {
   optional(): Optional<T>;

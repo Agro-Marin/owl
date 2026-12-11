@@ -12,6 +12,23 @@ afterEach(() => {
 });
 
 describe("adding/patching blocks", () => {
+  test("block text slot patched with an equal String object leaves the node alone", () => {
+    const block = createBlock("<div><p><block-text-0/></p></div>");
+    const tree = block([new String("foo")]);
+    mount(tree, fixture);
+    const observer = new MutationObserver(() => {});
+    observer.observe(fixture, { characterData: true, subtree: true });
+
+    patch(tree, block([new String("foo")]));
+    expect(observer.takeRecords()).toHaveLength(0);
+    expect(fixture.innerHTML).toBe("<div><p>foo</p></div>");
+
+    patch(tree, block([new String("bar")]));
+    expect(observer.takeRecords()).toHaveLength(1);
+    expect(fixture.innerHTML).toBe("<div><p>bar</p></div>");
+    observer.disconnect();
+  });
+
   test("a mounted block stringifies its own element and keeps patching it", async () => {
     const block = createBlock("<p><block-text-0/><block-child-0/></p>");
     const tree = block(["a"], [text("x")]);
