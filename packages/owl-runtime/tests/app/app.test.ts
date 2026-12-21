@@ -62,7 +62,6 @@ describe("app", () => {
     expect(fixture.innerHTML).toBe("<div></div>");
     expect(root.prepared).toBe(true);
 
-    // a WeakRef target is kept until the end of the current task
     await new Promise((resolve) => setTimeout(resolve));
     gc();
     expect(childRef!.deref()).toBe(undefined);

@@ -37,7 +37,6 @@ function kPair(n: number): VNode {
   return withKey(multi(bnodes), n);
 }
 
-// text of the nodes fn removes from the fixture and inserts back
 function movedNodes(fn: () => void): string[] {
   const observer = new MutationObserver(() => {});
   observer.observe(fixture, { childList: true });
@@ -703,8 +702,6 @@ describe("repeated keys", () => {
   });
 });
 
-// a moved element loses its scroll position, so children that keep their
-// order must stay in place
 describe("children in the same order are not moved", () => {
   test("remove first and last: [1,2,3,4,5] => [2,3,4]", () => {
     const tree = list([1, 2, 3, 4, 5].map(n));

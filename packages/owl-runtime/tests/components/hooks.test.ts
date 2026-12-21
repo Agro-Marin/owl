@@ -354,7 +354,6 @@ describe("hooks", () => {
     await nextTick();
     expect(fixture.innerHTML).toBe("<button>open</button><div>child</div>");
 
-    // a WeakRef target is kept until the end of the current task
     await new Promise((resolve) => setTimeout(resolve));
     gc();
     expect(eventRef.deref()).toBe(undefined);
