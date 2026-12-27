@@ -4,7 +4,7 @@ import { join } from "node:path";
 import { checkNodeVersion, defaultOdoo, ROOT, scratchDir, workspaceDir } from "./workspace.mjs";
 
 const PACKAGES = ["owl-core", "owl-compiler", "owl-runtime", "owl"];
-const CODEMODS = globSync("tools/odoo_migration/*.py", { cwd: ROOT });
+const CODEMODS = globSync("tools/{.,odoo_migration,playground,site}/*.py", { cwd: ROOT });
 const RUFF = ["ruff", ...globSync(join(workspaceDir(), "*/bin/ruff"))].find(
   (command) => spawnSync(command, ["--version"], { stdio: "ignore" }).status === 0
 );

@@ -14,7 +14,7 @@ import {
   untrack,
   useEffect,
 } from "@odoo/owl";
-import { parseMarkdown } from "./code_utils.js";
+import { renderMarkdown } from "./code_utils.js";
 import { getFileType, makeFileEntry, parseFilePaths, TAB_SIZES } from "./file_utils.js";
 import * as monaco from "@libs/monaco";
 import {
@@ -214,35 +214,12 @@ class CodeEditor extends Component {
       monaco.editor.setTheme(isDark ? "slate-dark" : "github-light");
     });
 
-    useEffect(() => {
-      const fileName = this.code.primaryFile();
-      const previewNode = this.primaryMarkdownPreview();
-      if (!previewNode || !this.code.isMarkdownFile(fileName)) return;
-      if (!this.code.isMarkdownPreview(fileName)) return;
-
-      this.code.contents();
-      const content = this.code.getContent(fileName);
-      parseMarkdown(content).then((html) => {
-        if (this.primaryMarkdownPreview() === previewNode) {
-          previewNode.innerHTML = html;
-        }
-      });
-    });
+    useEffect(() => this._renderPreview(this.code.primaryFile(), this.primaryMarkdownPreview));
 
     useEffect(() => {
-      if (!this.code.splitMode()) return;
-      const fileName = this.code.secondaryFile();
-      const previewNode = this.secondaryMarkdownPreview();
-      if (!previewNode || !this.code.isMarkdownFile(fileName)) return;
-      if (!this.code.isMarkdownPreview(fileName)) return;
-
-      this.code.contents();
-      const content = this.code.getContent(fileName);
-      parseMarkdown(content).then((html) => {
-        if (this.secondaryMarkdownPreview() === previewNode) {
-          previewNode.innerHTML = html;
-        }
-      });
+      if (this.code.splitMode()) {
+        this._renderPreview(this.code.secondaryFile(), this.secondaryMarkdownPreview);
+      }
     });
 
     onWillUnmount(() => {
@@ -451,6 +428,19 @@ class CodeEditor extends Component {
       },
     });
     return editor;
+  }
+
+  _renderPreview(fileName, preview) {
+    const previewNode = preview();
+    if (!previewNode || !this.code.isMarkdownFile(fileName)) return;
+    if (!this.code.isMarkdownPreview(fileName)) return;
+
+    this.code.contents();
+    renderMarkdown(this.code.getContent(fileName)).then((content) => {
+      if (preview() === previewNode) {
+        previewNode.replaceChildren(content);
+      }
+    });
   }
 
   _applyVimMode(pane, statusBarNode) {
@@ -1902,9 +1892,8 @@ class ContentView extends Component {
 
       const script = doc.createElement("script");
       script.type = "module";
-      const escapedXml = xml.replace(/\\/g, "\\\\").replace(/`/g, "\\`").replace(/\$\{/, "\\${");
       const mainJs = rewriteImports(jsFiles[entryPoint] || "", entryPoint, fileUrlMap);
-      script.textContent = `const TEMPLATES = \`${escapedXml}\`\n${mainJs}`;
+      script.textContent = `const TEMPLATES = ${JSON.stringify(xml)};\n${mainJs}`;
       script.addEventListener("error", () => {
         this.addMessage("error", "Failed to load module — check your import paths");
       });

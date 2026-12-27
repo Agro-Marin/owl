@@ -1,64 +1,45 @@
 #!/usr/bin/env python3
 
 import os
-import threading
-import time
-from urllib.parse import urlparse
-from http.server import SimpleHTTPRequestHandler, HTTPServer
+import posixpath
+import sys
+from pathlib import Path
+from urllib.parse import unquote, urlparse
 
-HOST = '127.0.0.1'
-PORT = 8000
-URL = 'http://{0}:{1}/playground'.format(HOST, PORT)
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
-REPO_ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+from local_server import REPO_ROOT, NoCacheHandler, serve  # noqa: E402
+
+PLAYGROUND = REPO_ROOT / "tools/playground"
+OWL_FILES = {
+    "/owl.js": "packages/owl/dist/owl.es.js",
+    "/owl.d.ts": "packages/owl/dist/types/owl.d.ts",
+}
 
 
-class OWLHandler(SimpleHTTPRequestHandler):
-    def __init__(self, *args, **kwargs):
-        super().__init__(*args, directory=REPO_ROOT, **kwargs)
-
+class PlaygroundHandler(NoCacheHandler):
     def do_GET(self):
-        path = urlparse(self.path).path
-        if path == '/playground':
+        if urlparse(self.path).path == "/playground":
             self.send_response(301)
-            self.send_header('Location', '/playground/')
+            self.send_header("Location", "/playground/")
             self.end_headers()
             return
-        if path == '/owl.js' or path == '/playground/owl.js':
-            self.path = '/packages/owl/dist/owl.es.js'
-        elif path == '/owl.d.ts' or path == '/playground/owl.d.ts':
-            self.path = '/packages/owl/dist/types/owl.d.ts'
-        elif path.startswith('/playground/libs/') or path.startswith('/playground/samples/'):
-            self.path = '/tools/playground' + path[len('/playground'):]
-        elif path.startswith('/playground'):
-            rest = path[len('/playground'):]
-            if rest == '' or rest == '/':
-                self.path = '/tools/playground/static/index.html'
-            elif os.path.exists(os.path.join(REPO_ROOT, 'tools/playground/static' + rest)):
-                self.path = '/tools/playground/static' + rest
-            elif os.path.exists(os.path.join(REPO_ROOT, 'tools/playground/dist' + rest)):
-                self.path = '/tools/playground/dist' + rest
-        return SimpleHTTPRequestHandler.do_GET(self)
+        super().do_GET()
 
-    def end_headers(self):
-        self.send_header("Cache-Control", "no-cache, no-store, must-revalidate")
-        self.send_header("Pragma", "no-cache")
-        self.send_header("Expires", "0")
-        SimpleHTTPRequestHandler.end_headers(self)
+    def translate_path(self, path):
+        path = posixpath.normpath(unquote(urlparse(path).path))
+        served = path.removeprefix("/playground")
+        if served in OWL_FILES:
+            return str(REPO_ROOT / OWL_FILES[served])
+        if path == "/playground":
+            return str(PLAYGROUND / "static/index.html")
+        if not path.startswith("/playground/"):
+            return str(PLAYGROUND / "static/not-served")
+        if served.startswith(("/libs/", "/samples/")):
+            return f"{PLAYGROUND}{served}"
+        static = f"{PLAYGROUND}/static{served}"
+        return static if os.path.exists(static) else f"{PLAYGROUND}/dist{served}"
 
-
-OWLHandler.extensions_map['.js'] = 'application/javascript'
 
 if __name__ == "__main__":
-    print("Owl Playground")
-    print("--------------")
-    print("Server running on: {}".format(URL))
-    httpd = HTTPServer((HOST, PORT), OWLHandler)
-    threading.Thread(target=httpd.serve_forever, daemon=True).start()
-
-    while True:
-        try:
-            time.sleep(1)
-        except KeyboardInterrupt:
-            httpd.server_close()
-            quit(0)
+    serve(PlaygroundHandler, REPO_ROOT, "/playground/")

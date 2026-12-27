@@ -32,7 +32,22 @@ async function getMarkedHighlight() {
   return markedHighlightLoaded;
 }
 
-async function parseMarkdown(content) {
+const SAFE_PROTOCOLS = new Set(["http:", "https:", "mailto:"]);
+
+function hasSafeProtocol(url) {
+  return (
+    URL.canParse(url, window.location.href) &&
+    SAFE_PROTOCOLS.has(new URL(url, window.location.href).protocol)
+  );
+}
+
+function escapeHTML(text) {
+  const el = document.createElement("div");
+  el.textContent = text;
+  return el.innerHTML;
+}
+
+async function renderMarkdown(content) {
   const [markedLib, hljs, markedHighlight] = await Promise.all([
     getMarked(),
     getHighlightJS(),
@@ -41,6 +56,7 @@ async function parseMarkdown(content) {
   if (!markedConfigured) {
     markedConfigured = true;
     markedLib.use(
+      { renderer: { html: ({ text }) => escapeHTML(text) } },
       markedHighlight.markedHighlight({
         highlight(code, lang) {
           if (lang && hljs.getLanguage(lang)) {
@@ -56,7 +72,16 @@ async function parseMarkdown(content) {
       })
     );
   }
-  return markedLib.parse(content);
+  const template = document.createElement("template");
+  template.innerHTML = markedLib.parse(content);
+  for (const [selector, attribute] of [["a", "href"], ["img", "src"]]) {
+    for (const el of template.content.querySelectorAll(selector)) {
+      if (!hasSafeProtocol(el.getAttribute(attribute))) {
+        el.removeAttribute(attribute);
+      }
+    }
+  }
+  return template.content;
 }
 
-export { parseMarkdown };
+export { renderMarkdown };
