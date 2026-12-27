@@ -454,6 +454,8 @@ This page states the behaviour OWL guarantees, from reactivity and proxies to re
   `[test: packages/owl-runtime/tests/specification.test.ts › an error nobody handles under a Portal destroys the app once]`
 - **An error of the fallback**: an `ErrorBoundary` passes an error caught while its fallback shows to its parent.
   `[test: packages/owl-runtime/tests/components/error_boundary.test.ts › an error of the fallback goes to the boundary's parent, rendered once]`
+- **A falsy value thrown**: an `ErrorBoundary` that catches a falsy value (`throw 0`, `Promise.reject()`) shows its fallback, its `error` an OwlError whose `cause` is that value.
+  `[test: packages/owl-runtime/tests/components/error_boundary.test.ts › a falsy value thrown (%j) shows the fallback]`
 
 ### mount() and deep renders
 
@@ -501,6 +503,10 @@ This page states the behaviour OWL guarantees, from reactivity and proxies to re
 - **A proxied class or style object is read during the render**: a proxied class or style object (`t-att-class`, `t-att-style`, in a class array, or the `class` / `style` of a `t-att` object) has its keys and values read during the render, so a change made to it in place renders the component again.
   `[test: packages/owl-runtime/tests/components/style_class.test.ts › a proxied class or style object changed in place re-renders on its own]`
   `[test: packages/owl-runtime/tests/components/style_class.test.ts › a proxied class object in a class array or a t-att object re-renders on its own]`
+- **Another object is its string, taken during the render**: an array or object given to `t-out`, to an attribute other than `class`, `style` and `value`, or as a value of a `t-att` is stringified during the render, so one changed in place renders again and shows. A property (`checked`, `disabled`, `value`) and an option's `value` take the object itself.
+  `[test: packages/owl-runtime/tests/components/t_out.test.ts › is output again by t-out, which reads it in the render]`
+  `[test: packages/owl-runtime/tests/components/t_out.test.ts › is written again by an attribute, a t-att object and a t-att pair]`
+  `[test: packages/owl-runtime/tests/components/t_out.test.ts › a flag property given an empty array is set, as any truthy value]`
 - **A `t-att` of a string or a number**: a `t-att` given a string (a `Markup` included) or a number throws an OwlError.
   `[test: packages/owl-runtime/tests/blockdom/block_attributes.test.ts › t-att given a string or a number is an error naming it]`
   `[test: packages/owl-runtime/tests/blockdom/block_attributes.test.ts › t-att given a string object is an error]`
@@ -699,6 +705,8 @@ This page states the behaviour OWL guarantees, from reactivity and proxies to re
 
 ### Text and values
 
+- **A custom directive in a loop**: a custom directive on an element of a `t-foreach` may write the loop's `_index`, `_first`, `_last` and `_value`.
+  `[test: packages/owl-runtime/tests/compiler/t_custom.test.ts › a directive in a t-foreach may write the loop's index, first, last and value]`
 - **A blank `t-set` body**: a `t-set` with a `t-value` and a blank body takes the value.
   `[test: packages/owl-runtime/tests/compiler/t_set.test.ts › a t-set with a t-value and a blank body takes the value]`
 - **CDATA**: a CDATA section is text, in an element or a `t-set` body.

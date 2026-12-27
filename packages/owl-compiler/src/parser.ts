@@ -658,12 +658,12 @@ function parseTForEach(node: Element, ctx: ParsingContext): AST | null {
     }
   }
 
-  const hasNoTCall = !/\st-call="/.test(html);
+  const flagsAreVisible = !/\st-(call|custom-[^\s=]+)="/.test(html);
   let noFlags = 0;
-  if (hasNoTCall && !html.includes(`${elem}_first`)) noFlags |= ForEachNoFlag.First;
-  if (hasNoTCall && !html.includes(`${elem}_last`)) noFlags |= ForEachNoFlag.Last;
-  if (hasNoTCall && !html.includes(`${elem}_index`)) noFlags |= ForEachNoFlag.Index;
-  if (hasNoTCall && !html.includes(`${elem}_value`)) noFlags |= ForEachNoFlag.Value;
+  if (flagsAreVisible && !html.includes(`${elem}_first`)) noFlags |= ForEachNoFlag.First;
+  if (flagsAreVisible && !html.includes(`${elem}_last`)) noFlags |= ForEachNoFlag.Last;
+  if (flagsAreVisible && !html.includes(`${elem}_index`)) noFlags |= ForEachNoFlag.Index;
+  if (flagsAreVisible && !html.includes(`${elem}_value`)) noFlags |= ForEachNoFlag.Value;
 
   const ast: ASTTForEach = {
     type: ASTType.TForEach,

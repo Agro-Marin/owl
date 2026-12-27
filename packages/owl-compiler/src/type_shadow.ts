@@ -8,7 +8,6 @@ import {
 import type { CustomDirectives } from "./index";
 import { AST, ASTComponent, ASTDomNode, ASTType, parse } from "./parser";
 
-
 export interface TypeShadowOptions {
   componentType: string;
   functionName: string;
@@ -72,79 +71,6 @@ function variable(name: string): string {
   return KEYWORDS.has(name) ? `__owlVar_${name}` : name;
 }
 
-let reads: Set<string> | null = null;
-let readsFrom = 0;
-let writer: ShadowWriter | null = null;
-let aliasProps = false;
-
-function shadowExpr(expr: string): string {
-  if (reads && writer) {
-    const scopes = writer.scopes.slice(readsFrom);
-    for (const name of processExpr(expr).variables) {
-      if (!scopes.some((scope) => scope.has(name))) {
-        reads.add(name);
-      }
-    }
-  }
-  let tokens = tokenize(expr);
-  if (aliasProps) {
-    const aliased = [];
-    for (let i = 0; i < tokens.length; i++) {
-      const before = tokens[i - 1];
-      if (
-        tokens[i].value === "this" &&
-        tokens[i + 1]?.value === "." &&
-        tokens[i + 2]?.value === "props" &&
-        !(before?.type === "OPERATOR" && (before.value === "." || before.value === "?."))
-      ) {
-        aliased.push({ ...tokens[i], value: "__owlProps" });
-        i += 2;
-      } else {
-        aliased.push(tokens[i]);
-      }
-    }
-    tokens = aliased;
-  }
-  tokens.forEach((token, i) => {
-    const before = tokens[i - 1];
-    const after = tokens[i + 1];
-    if (token.type === "TEMPLATE_STRING") {
-      token.value = token.replace!(shadowExpr);
-    } else if (
-      token.type === "SYMBOL" &&
-      !token.isKeyword &&
-      KEYWORDS.has(token.value) &&
-      !(before?.type === "OPERATOR" && (before.value === "." || before.value === "?.")) &&
-      !(after?.type === "COLON" && ["LEFT_BRACE", "COMMA"].includes(before?.type)) &&
-      !(
-        ["const", "let", "var", "await", "yield"].includes(token.value) &&
-        ["SYMBOL", "VALUE", "TEMPLATE_STRING", "LEFT_BRACE", "LEFT_BRACKET", "LEFT_PAREN"].includes(
-          after?.type
-        )
-      )
-    ) {
-      token.value =
-        ["LEFT_BRACE", "COMMA"].includes(before?.type) &&
-        ["RIGHT_BRACE", "COMMA"].includes(after?.type)
-          ? `${token.value}: ${variable(token.value)}`
-          : variable(token.value);
-    } else if (
-      token.value === "this" &&
-      ["LEFT_BRACE", "COMMA"].includes(tokens[i - 1]?.type) &&
-      ["RIGHT_BRACE", "COMMA"].includes(tokens[i + 1]?.type)
-    ) {
-      token.value = "this: this";
-    }
-  });
-  return render(tokens);
-}
-
-function shadowInterpolation(text: string): string {
-  return findInterpolations(text)
-    .map(({ expr }) => shadowExpr(expr))
-    .join(", ");
-}
-
 function eventName(key: string): string {
   return key.split(".")[0];
 }
@@ -160,10 +86,86 @@ class ShadowWriter {
   missingCalls: string[] = [];
   callees = new Set<string>();
   scopes: Set<string>[] = [new Set()];
+  reads: Set<string> | null = null;
+  readsFrom = 0;
+  aliasProps = false;
 
   constructor(options: TypeShadowOptions) {
     this.componentType = options.componentType;
     this.options = options;
+  }
+
+  shadowExpr(expr: string): string {
+    if (this.reads) {
+      const scopes = this.scopes.slice(this.readsFrom);
+      for (const name of processExpr(expr).variables) {
+        if (!scopes.some((scope) => scope.has(name))) {
+          this.reads.add(name);
+        }
+      }
+    }
+    let tokens = tokenize(expr);
+    if (this.aliasProps) {
+      const aliased = [];
+      for (let i = 0; i < tokens.length; i++) {
+        const before = tokens[i - 1];
+        if (
+          tokens[i].value === "this" &&
+          tokens[i + 1]?.value === "." &&
+          tokens[i + 2]?.value === "props" &&
+          !(before?.type === "OPERATOR" && (before.value === "." || before.value === "?."))
+        ) {
+          aliased.push({ ...tokens[i], value: "__owlProps" });
+          i += 2;
+        } else {
+          aliased.push(tokens[i]);
+        }
+      }
+      tokens = aliased;
+    }
+    tokens.forEach((token, i) => {
+      const before = tokens[i - 1];
+      const after = tokens[i + 1];
+      if (token.type === "TEMPLATE_STRING") {
+        token.value = token.replace!((inner: string) => this.shadowExpr(inner));
+      } else if (
+        token.type === "SYMBOL" &&
+        !token.isKeyword &&
+        KEYWORDS.has(token.value) &&
+        !(before?.type === "OPERATOR" && (before.value === "." || before.value === "?.")) &&
+        !(after?.type === "COLON" && ["LEFT_BRACE", "COMMA"].includes(before?.type)) &&
+        !(
+          ["const", "let", "var", "await", "yield"].includes(token.value) &&
+          [
+            "SYMBOL",
+            "VALUE",
+            "TEMPLATE_STRING",
+            "LEFT_BRACE",
+            "LEFT_BRACKET",
+            "LEFT_PAREN",
+          ].includes(after?.type)
+        )
+      ) {
+        token.value =
+          ["LEFT_BRACE", "COMMA"].includes(before?.type) &&
+          ["RIGHT_BRACE", "COMMA"].includes(after?.type)
+            ? `${token.value}: ${variable(token.value)}`
+            : variable(token.value);
+      } else if (
+        token.value === "this" &&
+        ["LEFT_BRACE", "COMMA"].includes(tokens[i - 1]?.type) &&
+        ["RIGHT_BRACE", "COMMA"].includes(tokens[i + 1]?.type)
+      ) {
+        token.value = "this: this";
+      }
+    });
+    return render(tokens);
+  }
+
+  shadowInterpolation(text: string): string {
+    return findInterpolations(text)
+      .map(({ expr }) => this.shadowExpr(expr))
+      .join(", ");
   }
 
   line(code: string, origin: string | null, source: ShadowSource | null = null) {
@@ -202,7 +204,7 @@ class ShadowWriter {
 
   read(expr: string, origin: string, attribute: string) {
     if (expr.trim()) {
-      this.line(`__owlRead(${shadowExpr(expr)});`, origin, { attribute, value: expr });
+      this.line(`__owlRead(${this.shadowExpr(expr)});`, origin, { attribute, value: expr });
     }
   }
 
@@ -213,7 +215,7 @@ class ShadowWriter {
       if (suffix === "translate" || !value.trim()) {
         continue;
       }
-      const expr = shadowExpr(value);
+      const expr = this.shadowExpr(value);
       this.line(
         suffix === "bind" ? `__owlRead((${expr}).bind(this));` : `__owlRead(${expr});`,
         `${where} ${prop}`,
@@ -238,7 +240,7 @@ class ShadowWriter {
           ? `__OwlEvent<${JSON.stringify(name)}> & { currentTarget: ${element}; target: ${target} }`
           : `__OwlMethodEvent<${JSON.stringify(name)}>`;
         this.line(
-          `__owlHandler<${this.componentType}, ${event}>(this, ${shadowExpr(handler)});`,
+          `__owlHandler<${this.componentType}, ${event}>(this, ${this.shadowExpr(handler)});`,
           `${where} t-on-${key}`,
           { attribute: `t-on-${key}`, value: handler }
         );
@@ -337,7 +339,7 @@ function emit(w: ShadowWriter, ast: AST | null): void {
       for (const name in ast.attrs || {}) {
         const value = ast.attrs![name];
         if (name.startsWith("t-attf-")) {
-          const parts = shadowInterpolation(value);
+          const parts = w.shadowInterpolation(value);
           if (parts) {
             w.line(`__owlRead(${parts});`, `${where} ${name}`, { attribute: name, value });
           }
@@ -363,16 +365,20 @@ function emit(w: ShadowWriter, ast: AST | null): void {
       ast.body?.forEach((child) => emit(w, child));
       return;
     case ASTType.TIf: {
-      w.open(`if (${shadowExpr(ast.condition)}) {`, `t-if="${ast.condition}"`, {
+      w.open(`if (${w.shadowExpr(ast.condition)}) {`, `t-if="${ast.condition}"`, {
         attribute: "t-if",
         value: ast.condition,
       });
       emit(w, ast.content);
       for (const branch of ast.tElif || []) {
-        w.branch(`} else if (${shadowExpr(branch.condition)}) {`, `t-elif="${branch.condition}"`, {
-          attribute: "t-elif",
-          value: branch.condition,
-        });
+        w.branch(
+          `} else if (${w.shadowExpr(branch.condition)}) {`,
+          `t-elif="${branch.condition}"`,
+          {
+            attribute: "t-elif",
+            value: branch.condition,
+          }
+        );
         emit(w, branch.content);
       }
       if (ast.tElse) {
@@ -385,7 +391,7 @@ function emit(w: ShadowWriter, ast: AST | null): void {
     case ASTType.TSet: {
       const origin = `t-set="${ast.name}"`;
       if (ast.value) {
-        w.line(`${variable(ast.name)} = ${shadowExpr(ast.value)};`, origin, {
+        w.line(`${variable(ast.name)} = ${w.shadowExpr(ast.value)};`, origin, {
           attribute: "t-value",
           value: ast.value,
         });
@@ -398,7 +404,7 @@ function emit(w: ShadowWriter, ast: AST | null): void {
       const origin = `t-foreach="${ast.collection}" t-as="${elem}"`;
       const source = { attribute: "t-foreach", value: ast.collection };
       w.open("{", null);
-      w.line(`const __owlItems = __owlLoop(${shadowExpr(ast.collection)});`, origin, source);
+      w.line(`const __owlItems = __owlLoop(${w.shadowExpr(ast.collection)});`, origin, source);
       w.open(`for (const [${variable(elem)}, ${elem}_value] of __owlItems) {`, origin);
       w.line(
         `const ${elem}_index = 0 as number, ${elem}_first = true as boolean, ${elem}_last = true as boolean;`,
@@ -429,7 +435,7 @@ function emit(w: ShadowWriter, ast: AST | null): void {
     case ASTType.TCall: {
       const origin = `t-call="${ast.name}"`;
       const source = { attribute: "t-call", value: ast.name };
-      const name = shadowInterpolation(ast.name);
+      const name = w.shadowInterpolation(ast.name);
       if (name) {
         w.line(`__owlRead(${name});`, origin, source);
       }
@@ -450,8 +456,8 @@ function emit(w: ShadowWriter, ast: AST | null): void {
             : !value.trim()
               ? "undefined"
               : suffix === "bind"
-                ? `(${shadowExpr(value)}).bind(this)`
-                : shadowExpr(value);
+                ? `(${w.shadowExpr(value)}).bind(this)`
+                : w.shadowExpr(value);
         w.line(`const __owlArg_${name} = ${expr};`, `${origin} ${key}`, { attribute: key, value });
       }
       if (ast.body) {
@@ -460,18 +466,18 @@ function emit(w: ShadowWriter, ast: AST | null): void {
         emit(w, ast.body);
         w.close();
       }
+      if (ast.context && callees.length) {
+        w.line(`const __owlContext = ${w.shadowExpr(ast.context)};`, `${origin} t-call-context`, {
+          attribute: "t-call-context",
+          value: ast.context,
+        });
+      }
       for (const callee of callees) {
-        const componentType = w.componentType;
-        let savedAlias = aliasProps;
+        const { componentType, aliasProps, reads, readsFrom } = w;
         if (ast.context) {
-          w.line(`const __owlContext = ${shadowExpr(ast.context)};`, `${origin} t-call-context`, {
-            attribute: "t-call-context",
-            value: ast.context,
-          });
           w.open("__owlWith(__owlContext, function () {", null);
           w.componentType = "typeof __owlContext";
-          savedAlias = aliasProps;
-          aliasProps = false;
+          w.aliasProps = false;
         } else {
           w.open("{", null);
         }
@@ -483,16 +489,16 @@ function emit(w: ShadowWriter, ast: AST | null): void {
         }
         const at = w.lines.length;
         const depth = w.depth;
-        const [savedReads, savedFrom] = [reads, readsFrom];
-        reads = new Set();
-        readsFrom = ast.context ? w.scopes.length - 1 : 0;
+        const calleeReads = (w.reads = new Set<string>());
+        w.readsFrom = ast.context ? w.scopes.length - 1 : 0;
         w.calls.push(callee.name);
         w.callees.add(callee.name);
         declareContext(w, callee.ast, bound);
         emit(w, callee.ast);
         w.calls.pop();
-        const unset = [...reads].filter((name) => name !== "this");
-        [reads, readsFrom] = [savedReads, savedFrom];
+        const unset = [...calleeReads].filter((name) => name !== "this");
+        w.reads = reads;
+        w.readsFrom = readsFrom;
         const declarations = unset.map(
           (name) => "  ".repeat(depth) + `const ${variable(name)}: any = undefined;`
         );
@@ -500,7 +506,7 @@ function emit(w: ShadowWriter, ast: AST | null): void {
         w.origins.splice(at, 0, ...declarations.map(() => null));
         w.sources.splice(at, 0, ...declarations.map(() => null));
         w.componentType = componentType;
-        aliasProps = savedAlias;
+        w.aliasProps = aliasProps;
         w.close(ast.context ? "});" : "}");
       }
       w.close();
@@ -545,7 +551,7 @@ function emit(w: ShadowWriter, ast: AST | null): void {
     }
     case ASTType.TCallSlot: {
       const origin = `t-call-slot="${ast.name}"`;
-      const name = shadowInterpolation(ast.name);
+      const name = w.shadowInterpolation(ast.name);
       if (name) {
         w.line(`__owlRead(${name});`, origin, { attribute: "t-call-slot", value: ast.name });
       }
@@ -575,7 +581,6 @@ export function compileTypeShadow(
 ): TypeShadow {
   const ast = parse(template, options.customDirectives);
   const w = new ShadowWriter(options);
-  writer = w;
   const header = `function ${options.functionName}(this: ${options.componentType}) {`;
   if (options.globalsType) {
     w.line(`const __globals__ = undefined as unknown as ${options.globalsType};`, null);
@@ -584,26 +589,22 @@ export function compileTypeShadow(
   if (options.propsType) {
     w.line(`const __owlProps = undefined as unknown as ${options.propsType};`, null);
     w.line(`__owlRead(__owlProps);`, null);
-    aliasProps = true;
+    w.aliasProps = true;
   }
   if (options.variablesType) {
     w.line(`const __owlVars = undefined as unknown as ${options.variablesType};`, null);
     w.line(`__owlRead(__owlVars);`, null);
-    reads = new Set();
-    readsFrom = 0;
+    w.reads = new Set();
   }
   const at = w.lines.length;
   declareContext(w, ast, new Set());
   emit(w, ast);
-  aliasProps = false;
   if (options.variablesType) {
-    const given = [...reads!].filter((name) => name !== "this");
-    reads = null;
+    const given = [...w.reads!].filter((name) => name !== "this");
     w.lines.splice(at, 0, ...given.map((name) => `  const ${variable(name)} = __owlVars.${name};`));
     w.origins.splice(at, 0, ...given.map((name) => `variable "${name}"`));
     w.sources.splice(at, 0, ...given.map(() => null));
   }
-  writer = null;
   return {
     code: [header, ...w.lines, "}"].join("\n"),
     origins: [null, ...w.origins, null],

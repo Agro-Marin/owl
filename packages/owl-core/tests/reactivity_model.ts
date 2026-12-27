@@ -1,4 +1,3 @@
-
 export type Ref = { s: number } | { c: number } | { o: number };
 
 export type Value = { k: number } | { acc: number };
@@ -45,7 +44,6 @@ export interface ReactiveApi {
   tick(): Promise<void>;
   drain(): Promise<void>;
 }
-
 
 const VALUES = 4;
 
@@ -201,7 +199,6 @@ export function generateProgram(random: () => number, options: GenerateOptions =
   }
   return program;
 }
-
 
 const WRITE_BUDGET = 40;
 const LOG_BUDGET = 3000;
@@ -363,7 +360,6 @@ export async function runProgram(
   await api.drain();
   return log;
 }
-
 
 const CLEAN: number = 0;
 const PENDING: number = 1;
@@ -914,7 +910,6 @@ function removeSub(node: ModelSignal | ModelComputation, sub: ModelComputation) 
   if (index < 0) throw new Error(`model: ${sub.name} is not a reader of what it read`);
   node.subs.splice(index, 1);
 }
-
 
 function* bodyVariants(ops: Op[]): Generator<Op[]> {
   for (let i = 0; i < ops.length; i++) {

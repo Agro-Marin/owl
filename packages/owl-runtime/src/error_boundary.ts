@@ -1,4 +1,4 @@
-import { signal, untrack } from "@odoo/owl-core";
+import { OwlError, signal, untrack } from "@odoo/owl-core";
 import { Component } from "./component";
 import { onError } from "./lifecycle_hooks";
 import { props } from "./props";
@@ -25,7 +25,9 @@ export class ErrorBoundary extends Component {
         if (this.props.error()) {
           throw e;
         }
-        this.props.error.set(e);
+        this.props.error.set(
+          e || new OwlError(`A falsy value was thrown: ${String(e)}`, { cause: e })
+        );
       })
     );
   }

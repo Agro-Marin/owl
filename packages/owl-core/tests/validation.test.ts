@@ -282,6 +282,16 @@ test("instanceOf", () => {
   ]);
 });
 
+test("a NaN literal is equal to NaN alone, in a selection too", () => {
+  expect(validateType(NaN, t.literal(NaN))).toEqual([]);
+  expect(validateType(NaN, t.selection([1, NaN]))).toEqual([]);
+  expect(validateType(0, t.literal(NaN))).toEqual([
+    { message: "value is not equal to NaN", path: "", received: 0 },
+  ]);
+  expect(validateType(NaN, t.literal(0))).toHaveLength(1);
+  expect(validateType(-0, t.literal(0))).toEqual([]);
+});
+
 test("literal", () => {
   expect(validateType(123, t.literal(123))).toEqual([]);
   expect(validateType(321, t.literal(123))).toEqual([
@@ -1494,4 +1504,11 @@ describe("values and schemas validation used to mishandle", () => {
     expect(validateType(value, t.strictObject({ own: t.number() }))).toEqual([]);
     expect(validateType(value, t.record(t.number()))).toEqual([]);
   });
+});
+
+test("more issues than a call takes arguments are all reported", () => {
+  const values = new Array(200000).fill("x");
+  expect(validateType(values, t.array(t.number()))).toHaveLength(200000);
+  expect(validateType(values, t.or([t.array(t.number()), t.number()]))).toHaveLength(200000);
+  expect(validateType(values, t.or([t.number(), t.string()]))).toHaveLength(1);
 });

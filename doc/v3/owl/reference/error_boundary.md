@@ -59,6 +59,10 @@ default slot. The descendant subtree is reconstructed from scratch — if
 the underlying cause hasn't been fixed, the error will fire again and
 the fallback will reappear.
 
+A descendant may throw a falsy value (`Promise.reject()`, `throw 0`). The signal
+then holds an `OwlError` whose `cause` is that value, so it is always truthy
+while the fallback shows.
+
 If you don't pass an `error` prop, ErrorBoundary creates its own internal
 signal. The fallback still renders on errors, but your code has no handle
 on the error value or on clearing it — pass your own `error` signal as

@@ -858,7 +858,11 @@ export class CodeGenerator {
           expr = `attrsValue(${expr})`;
         } else if (!isLiteral(expr)) {
           const helper =
-            attrName === "class" || attrName === "style" ? "objectAttrValue" : "attrValue";
+            attrName === "class" || attrName === "style"
+              ? "objectAttrValue"
+              : attrName === "value" || isProp(ast.tag, attrName)
+                ? "propValue"
+                : "attrValue";
           this.helpers.add(helper);
           expr = `${helper}(${expr})`;
         }

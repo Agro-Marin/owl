@@ -364,8 +364,9 @@ function intersection<T extends any[]>(types: T): ShapeType<MergedShape<T>, Inte
 
 export type LiteralTypes = number | string | boolean | null | undefined;
 function literalType<const T extends LiteralTypes>(literal: T): Type<T> {
+  const literals: any[] = [literal];
   return makeType(function validateLiteral(context: ValidationContext) {
-    if (context.value !== literal) {
+    if (!literals.includes(context.value)) {
       context.addIssue({
         message: `value is not equal to ${typeof literal === "string" ? `'${literal}'` : literal}`,
       });
@@ -564,7 +565,9 @@ function union<T extends unknown[]>(types: T): Type<StripBrands<T[number]>> {
         deepest = subContext.issueDepth;
         deepestIssues = memberIssues;
       }
-      subIssues.push(...memberIssues);
+      for (const issue of memberIssues) {
+        subIssues.push(issue);
+      }
     }
     if (deepestIssues) {
       context.mergeIssues(deepestIssues, deepest);

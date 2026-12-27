@@ -4,7 +4,7 @@ exports[`a t-set body in an attribute is its string at render > a single interpo
 "function anonymous(app, bdom, helpers
 ) {
   let { text, createBlock, list, multi, html, toggler } = bdom;
-  let { LazyValue, safeOutput, attrValue, createComponent } = helpers;
+  let { LazyValue, safeOutput, attrValue, propValue, createComponent } = helpers;
   const comp1 = createComponent(app, \`Label\`, true, false, false, ["label"]);
   
   let block1 = createBlock(\`<div><p block-attribute-0="data-v"/><input block-sync-property-1="value"/><block-child-0/></div>\`);
@@ -19,7 +19,7 @@ exports[`a t-set body in an attribute is its string at render > a single interpo
     ctx = Object.create(ctx);
     ctx["b"] = new LazyValue(value1, ctx, this, node, key + \`\\u00022\`);
     let attr1 = attrValue((ctx['b']));
-    let prop1 = attrValue(ctx['b']);
+    let prop1 = propValue(ctx['b']);
     const b5 = comp1({label: ctx['b']}, key + \`\\u00023\`, node, this, null);
     return block1([attr1, prop1], [b5]);
   }

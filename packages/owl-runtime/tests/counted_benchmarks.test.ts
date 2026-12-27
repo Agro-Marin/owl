@@ -1,7 +1,6 @@
 import { Component, mount, onWillPatch, props, proxy, xml } from "../src";
 import { makeTestFixture, nextTick } from "./helpers";
 
-
 interface Counts {
   added: number;
   removed: number;

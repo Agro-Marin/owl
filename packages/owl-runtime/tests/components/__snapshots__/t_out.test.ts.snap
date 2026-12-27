@@ -1,5 +1,129 @@
 // Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
 
+exports[`an array changed in place > a flag property given an empty array is set, as any truthy value 1`] = `
+"function anonymous(app, bdom, helpers
+) {
+  let { text, createBlock, list, multi, html, toggler } = bdom;
+  let { propValue } = helpers;
+  
+  let block1 = createBlock(\`<button block-sync-property-0="disabled"/>\`);
+  
+  return function template(ctx, node, key = "") {
+    let prop1 = propValue(ctx['this'].reasons);
+    return block1([prop1]);
+  }
+}"
+`;
+
+exports[`an array changed in place > a t-att object's inherited names are written with the names it converts 1`] = `
+"function anonymous(app, bdom, helpers
+) {
+  let { text, createBlock, list, multi, html, toggler } = bdom;
+  let { attrsValue } = helpers;
+  
+  let block1 = createBlock(\`<b block-attributes="0"/>\`);
+  
+  return function template(ctx, node, key = "") {
+    let attr1 = attrsValue(ctx['this'].attrs);
+    return block1([attr1]);
+  }
+}"
+`;
+
+exports[`an array changed in place > a t-set body given to a bare t-att is the string it is, which is refused 1`] = `
+"function anonymous(app, bdom, helpers
+) {
+  let { text, createBlock, list, multi, html, toggler } = bdom;
+  let { LazyValue, safeOutput, attrsValue } = helpers;
+  
+  let block2 = createBlock(\`<b block-attributes="0"/>\`);
+  
+  function value1(ctx, node, key = "") {
+    return safeOutput(ctx['this'].title, node, key, "\\u00021");
+  }
+  
+  return function template(ctx, node, key = "") {
+    ctx = Object.create(ctx);
+    ctx["name"] = new LazyValue(value1, ctx, this, node, key + \`\\u00022\`);
+    let attr1 = attrsValue(ctx['name']);
+    return block2([attr1]);
+  }
+}"
+`;
+
+exports[`an array changed in place > an option's value is compared with the model as the object it is 1`] = `
+"function anonymous(app, bdom, helpers
+) {
+  let { text, createBlock, list, multi, html, toggler } = bdom;
+  let { modelExpr, prepareList, propValue, withKey, listKey } = helpers;
+  const hdlr_fn1 = (ctx, ev, model) => model.set(ev.target.value);
+  
+  const block1_handlers = [hdlr_fn1];
+  let block1 = createBlock(\`<select block-handler-0="change" block-handler-arg-1="0"><block-child-0/></select>\`, block1_handlers);
+  let block3 = createBlock(\`<option block-attribute-0="value" block-attribute-1="selected"/>\`);
+  
+  return function template(ctx, node, key = "") {
+    const expr1 = modelExpr(ctx['this'].chosen);
+    const bValue1 = expr1();
+    const ctx1 = ctx;
+    const [k_block2, v_block2, l_block2, c_block2] = prepareList(ctx['this'].options);
+    for (let i1 = 0; i1 < l_block2; i1++) {
+      let ctx = Object.create(ctx1);
+      ctx["option"] = k_block2[i1];
+      ctx["option_index"] = i1;
+      const key1 = ctx['option_index'];
+      const ikey1 = listKey(key1);
+      let attr1 = propValue(ctx['option']);
+      let attr2 = bValue1 === attr1;
+      c_block2[i1] = withKey(block3([attr1, attr2]), ikey1);
+    }
+    const b2 = list(c_block2);
+    return block1([ctx, expr1], [b2], block1_handlers);
+  }
+}"
+`;
+
+exports[`an array changed in place > is output again by t-out, which reads it in the render 1`] = `
+"function anonymous(app, bdom, helpers
+) {
+  let { text, createBlock, list, multi, html, toggler } = bdom;
+  let { safeOutput } = helpers;
+  
+  let block2 = createBlock(\`<b><block-child-0/></b>\`);
+  let block4 = createBlock(\`<i><block-child-0/></i>\`);
+  
+  return function template(ctx, node, key = "") {
+    const b3 = safeOutput(ctx['this'].list, node, key, "\\u00021");
+    const b2 = block2([], [b3]);
+    const b5 = safeOutput(ctx['this'].signal(), node, key, "\\u00022");
+    const b4 = block4([], [b5]);
+    return multi([b2, b4]);
+  }
+}"
+`;
+
+exports[`an array changed in place > is written again by an attribute, a t-att object and a t-att pair 1`] = `
+"function anonymous(app, bdom, helpers
+) {
+  let { text, createBlock, list, multi, html, toggler } = bdom;
+  let { attrValue, attrsValue } = helpers;
+  
+  let block2 = createBlock(\`<b block-attribute-0="title"/>\`);
+  let block3 = createBlock(\`<i block-attributes="0"/>\`);
+  let block4 = createBlock(\`<u block-attributes="0"/>\`);
+  
+  return function template(ctx, node, key = "") {
+    let attr1 = attrValue(ctx['this'].list);
+    const b2 = block2([attr1]);
+    let attr2 = attrsValue({title:ctx['this'].list});
+    const b3 = block3([attr2]);
+    let attr3 = attrsValue(['title',ctx['this'].list]);
+    const b4 = block4([attr3]);
+    return multi([b2, b3, b4]);
+  }
+}"
+`;
+
 exports[`components in t-out > simple list 1`] = `
 "function anonymous(app, bdom, helpers
 ) {

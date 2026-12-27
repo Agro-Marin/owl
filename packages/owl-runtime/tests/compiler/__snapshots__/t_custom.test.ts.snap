@@ -1,5 +1,33 @@
 // Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
 
+exports[`t-custom > a directive in a t-foreach may write the loop's index, first, last and value 1`] = `
+"function anonymous(app, bdom, helpers
+) {
+  let { text, createBlock, list, multi, html, toggler } = bdom;
+  let { prepareList, safeOutput, withKey, listKey } = helpers;
+  
+  let block2 = createBlock(\`<p><block-child-0/></p>\`);
+  
+  return function template(ctx, node, key = "") {
+    const ctx1 = ctx;
+    const [k_block1, v_block1, l_block1, c_block1] = prepareList(['a','b']);
+    for (let i1 = 0; i1 < l_block1; i1++) {
+      let ctx = Object.create(ctx1);
+      ctx["item"] = k_block1[i1];
+      ctx["item_first"] = i1 === 0;
+      ctx["item_last"] = i1 === k_block1.length - 1;
+      ctx["item_index"] = i1;
+      ctx["item_value"] = v_block1[i1];
+      const key1 = ctx['item'];
+      const ikey1 = listKey(key1);
+      const b3 = safeOutput([ctx['item_index'],ctx['item_first'],ctx['item_last'],ctx['item_value']], node, key, "\\u00021", 1, key1);
+      c_block1[i1] = withKey(block2([], [b3]), ikey1);
+    }
+    return list(c_block1);
+  }
+}"
+`;
+
 exports[`t-custom > can use t-custom directive on a node 1`] = `
 "function anonymous(app, bdom, helpers
 ) {

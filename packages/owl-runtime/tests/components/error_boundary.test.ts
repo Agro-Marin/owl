@@ -2,6 +2,7 @@ import {
   App,
   Component,
   ErrorBoundary,
+  OwlError,
   effect,
   onError,
   onPatched,
@@ -303,3 +304,26 @@ test("an onPatched error a boundary catches runs each ancestor's onWillPatch and
   expect(fixture.innerHTML).toBe("<div>2fallback</div>");
   expect(log).toEqual(["Root:willPatch", "Child:patched", "Root:patched"]);
 });
+
+test.each([undefined, null, 0, ""])(
+  "a falsy value thrown (%j) shows the fallback",
+  async (thrown) => {
+    const error = signal<any>(null);
+    class Child extends Component {
+      static template = xml`child`;
+      setup() {
+        onWillStart(() => Promise.reject(thrown));
+      }
+    }
+    class Root extends Component {
+      static template = xml`
+      <ErrorBoundary error="this.error"><Child/><t t-set-slot="fallback">fallback</t></ErrorBoundary>`;
+      static components = { ErrorBoundary, Child };
+      error = error;
+    }
+    await mount(Root);
+    expect(fixture.innerHTML).toBe("fallback");
+    expect(error()).toBeInstanceOf(OwlError);
+    expect(error().cause).toBe(thrown);
+  }
+);

@@ -222,7 +222,7 @@ class LazyValue {
   }
 }
 
-function attrValue(value: any): any {
+function propValue(value: any): any {
   if (value instanceof LazyValue) {
     if (debug.template) {
       debugLog("template", "t-set body given to an attribute: stringified in the render");
@@ -230,6 +230,15 @@ function attrValue(value: any): any {
     return value.toString();
   }
   return value;
+}
+
+function isMutableObject(value: any): boolean {
+  return typeof value === "object" && value !== null && !(value instanceof String);
+}
+
+function attrValue(value: any): any {
+  value = propValue(value);
+  return isMutableObject(value) ? String(value) : value;
 }
 
 function readObjectAttr(value: any) {
@@ -250,30 +259,26 @@ function readObjectAttr(value: any) {
 }
 
 function objectAttrValue(value: any): any {
-  value = attrValue(value);
+  value = propValue(value);
   readObjectAttr(value);
   return value;
 }
 
+function namedAttrValue(name: string, value: any): any {
+  return name === "class" || name === "style" ? objectAttrValue(value) : attrValue(value);
+}
+
 function attrsValue(attrs: any): any {
+  attrs = propValue(attrs);
   if (Array.isArray(attrs)) {
-    if (attrs[0] === "class" || attrs[0] === "style") {
-      readObjectAttr(attrs[1]);
-    }
-    return attrs[1] instanceof LazyValue ? [attrs[0], attrValue(attrs[1])] : attrs;
+    return [attrs[0], namedAttrValue(attrs[0], attrs[1])];
   }
-  if (attrs && typeof attrs === "object") {
-    let copy: any = null;
+  if (isMutableObject(attrs)) {
+    const values: any = {};
     for (const name in attrs) {
-      const value = attrs[name];
-      if (value instanceof LazyValue) {
-        copy ||= { ...attrs };
-        copy[name] = attrValue(value);
-      } else if (name === "class" || name === "style") {
-        readObjectAttr(value);
-      }
+      values[name] = namedAttrValue(name, attrs[name]);
     }
-    return copy || attrs;
+    return values;
   }
   return attrs;
 }
@@ -718,6 +723,7 @@ export const helpers = {
   LazyValue,
   safeOutput,
   attrValue,
+  propValue,
   objectAttrValue,
   attrsValue,
   createCatcher,

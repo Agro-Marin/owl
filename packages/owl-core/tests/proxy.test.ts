@@ -1283,8 +1283,7 @@ describe("accessors", () => {
       runs++;
       try {
         item.value;
-      } catch {
-      }
+      } catch {}
     });
     item.value = 1;
     expect(runs).toBe(2);
@@ -2012,8 +2011,7 @@ describe("the order and the reach of notifications", () => {
         map.forEach(() => {
           throw new Error("stop");
         });
-      } catch {
-      }
+      } catch {}
     });
     map.set("a", 2);
     await waitScheduler();

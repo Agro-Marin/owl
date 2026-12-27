@@ -202,7 +202,8 @@ See [specification: Rendering](specification.md#rendering).
 - A synchronous throw in `onWillUpdateProps` is handled as a rejection is.
 - A Suspense's content moves with its DOM and works under a shadow root; an
   error no handler catches under a Portal or Suspense destroys the app once.
-- An `ErrorBoundary` passes an error of its fallback to its parent; `mount()`
+- An `ErrorBoundary` passes an error of its fallback to its parent, and shows
+  its fallback for a falsy value thrown; `mount()`
   destroys the App it created when the mount fails, and rejects with an
   `AbortError` when that App is destroyed first; `render(true)` reaches
   `t-memo` items and the content of a Portal or Suspense.
@@ -393,7 +394,9 @@ reasons behind a design, and Odoo's stakes.
 - The classes of an element without a static one are written in one
   `setAttribute` on mount; a plain class or style object is not walked again
   during the render, as a proxied one is (`objectAttrValue`); a `t-set` body
-  given to an attribute is taken by `attrValue` / `attrsValue`.
+  given to an attribute is taken by `attrValue` / `attrsValue`, which also
+  stringify any other object, and one given to a property or a `value` by
+  `propValue`, which leaves objects as they are.
 - A list checks that it is alone in its parent node by node, again after the
   unmount hooks; a text, html or multi anchor removal does nothing once its
   node is detached.

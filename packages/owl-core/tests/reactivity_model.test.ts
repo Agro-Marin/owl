@@ -11,7 +11,6 @@ import {
   type ReactiveApi,
 } from "./reactivity_model";
 
-
 const CASES = Number(process.env.OWL_REACTIVITY_CASES || 2000);
 const FIRST_SEED = Number(process.env.OWL_REACTIVITY_SEED || 1);
 

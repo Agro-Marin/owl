@@ -1,7 +1,6 @@
 import ts from "typescript";
 import { compileTypeShadow, TYPE_SHADOW_PRELUDE, type TypeShadowOptions } from "../src/type_shadow";
 
-
 const COMPONENT = `
 interface Item { id: number; name: string }
 class Counter {
@@ -411,4 +410,33 @@ test("a callee's variable it sets only inside a loop is undefined where it reads
       getTemplate: (name) => templates[name] ?? null,
     })
   ).toEqual([]);
+});
+
+test("a template that does not parse leaves nothing to the next one", () => {
+  const options = { componentType: "C", functionName: "render" };
+  const expected = compileTypeShadow(`<b t-out="this.props.x + y"/>`, options).code;
+  expect(() =>
+    compileTypeShadow(`<t t-out="this.props.x"/><t t-call="broken"/>`, {
+      ...options,
+      propsType: "P",
+      variablesType: "V",
+      getTemplate: () => `<t t-foreach="this.items"/>`,
+    })
+  ).toThrow("Directive 't-foreach' needs a t-as");
+  expect(compileTypeShadow(`<b t-out="this.props.x + y"/>`, options).code).toBe(expected);
+});
+
+test("an interpolated t-call declares its t-call-context once for all its callees", () => {
+  const { code, callees } = compileTypeShadow(
+    `<t t-call="{{ this.name }}" t-call-context="this.item"/>`,
+    {
+      componentType: "C",
+      functionName: "render",
+      getTemplate: () => `<span t-out="this.name"/>`,
+      dynamicCallees: () => ["a", "b"],
+    }
+  );
+  expect(callees).toEqual(["a", "b"]);
+  expect(code.match(/const __owlContext = /g)).toHaveLength(1);
+  expect(code.match(/__owlWith\(__owlContext/g)).toHaveLength(2);
 });

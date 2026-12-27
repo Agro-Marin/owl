@@ -215,7 +215,7 @@ exports[`misc > other complex template 1`] = `
 "function anonymous(app, bdom, helpers
 ) {
   let { text, createBlock, list, multi, html, toggler } = bdom;
-  let { safeOutput, prepareList, callHandler, withKey, listKey, attrValue, createRef, zero, withoutZero, callTemplate, createComponent } = helpers;
+  let { safeOutput, prepareList, callHandler, withKey, listKey, propValue, createRef, attrValue, zero, withoutZero, callTemplate, createComponent } = helpers;
   const hdlr_fn1 = (ctx, ev) => callHandler(ctx['selectProject'](ctx['project']), ctx, ev);
   const hdlr_fn2 = (ctx, ev) => callHandler(ctx['toggleSettingsMenu'], ctx, ev);
   const hdlr_fn3 = (ctx, ev) => callHandler(ctx['toggleMore'], ctx, ev);
@@ -297,15 +297,15 @@ exports[`misc > other complex template 1`] = `
         ctx["category"] = k_block19[i1];
         const key1 = ctx['category'].id;
         const ikey1 = listKey(key1);
-        let attr6 = attrValue(ctx['category'].id);
-        let prop1 = attrValue(ctx['category'].id==ctx['options'].active_category_id);
+        let attr6 = propValue(ctx['category'].id);
+        let prop1 = propValue(ctx['category'].id==ctx['options'].active_category_id);
         const b21 = safeOutput(ctx['category'].name, node, key, "\\u00025", 1, key1);
         c_block19[i1] = withKey(block20([attr6, prop1], [b21]), ikey1);
       }
       const b19 = list(c_block19);
       b18 = block18([], [b19]);
     }
-    let prop2 = attrValue(ctx['search'].value);
+    let prop2 = propValue(ctx['search'].value);
     let ref1 = createRef(ctx['search_input'], node);
     let ref2 = createRef(ctx['settings_menu'], node);
     if (ctx['triggers']) {
@@ -320,7 +320,7 @@ exports[`misc > other complex template 1`] = `
         if (!ctx['trigger'].manual&&ctx['trigger'].project_id===ctx['project'].id&&ctx['trigger'].category_id===ctx['options'].active_category_id) {
           let attr7 = \`trigger_\${ctx['trigger'].id}\`;
           let attr8 = \`trigger_\${ctx['trigger'].id}\`;
-          let prop3 = attrValue(ctx['options'].trigger_display[ctx['trigger'].id]);
+          let prop3 = propValue(ctx['options'].trigger_display[ctx['trigger'].id]);
           let attr9 = attrValue(ctx['trigger'].id);
           let attr10 = \`trigger_\${ctx['trigger'].id}\`;
           const b26 = safeOutput(ctx['trigger'].name, node, key, "\\u00026", 1, key1);

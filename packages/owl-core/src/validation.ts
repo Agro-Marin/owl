@@ -112,7 +112,9 @@ function createContext(
       });
     },
     mergeIssues(newIssues, depth = 0) {
-      issues.push(...newIssues);
+      for (const issue of newIssues) {
+        issues.push(issue);
+      }
       this.issueDepth = Math.max(this.issueDepth, depth);
     },
     validate(type: any) {

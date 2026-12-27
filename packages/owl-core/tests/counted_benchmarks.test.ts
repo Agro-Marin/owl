@@ -1,6 +1,5 @@
 import { batch, computed, effect, immediateEffect, selector, signal } from "../src";
 
-
 interface Counts {
   evaluations: number;
   runs: number;
