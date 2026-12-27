@@ -81,6 +81,7 @@ export class StorePlugin extends Plugin {
     evalFunctionInWindow("toggleEventsRecording", [false, 0], this.activeFrame());
     evalFunctionInWindow("toggleTracing", [false], this.activeFrame());
     evalFunctionInWindow("toggleSubscriptionTracing", [false], this.activeFrame());
+    this._timeline.stop();
     this._profiler.events.set(proxy([]));
     this._profiler.eventsTree.set(proxy([]));
     this.activeFrame.set(frame);
@@ -134,6 +135,7 @@ export class StorePlugin extends Plugin {
     this._profiler.traceSubscriptions.set(false);
     evalFunctionInWindow("toggleSubscriptionTracing", [false]);
     this._profiler.refreshSubscriptionTracingSupport();
+    this._timeline.stop();
     this.updateIFrameList();
   }
 
@@ -168,14 +170,9 @@ export class StorePlugin extends Plugin {
       }
     }, 500);
 
-    setInterval(async () => {
+    setInterval(() => {
       if (this.owlStatus()) {
-        const result = await evalFunctionInWindow(
-          "getObservedVariables",
-          [[...this._components.observedVariables()]],
-          this.activeFrame()
-        );
-        this._components.observedVariables.set(proxy(result));
+        this._components.refreshObservedVariables();
       }
     }, 200);
   }
@@ -272,8 +269,8 @@ export class StorePlugin extends Plugin {
     }
     if (storage.observedVariables) {
       const vars = [];
-      for (const path of storage.observedVariables) {
-        vars.push({ path: [...path], visible: false });
+      for (const saved of storage.observedVariables) {
+        vars.push({ path: [...(saved.path ?? saved)], visible: false });
       }
       this._components.observedVariables.set(proxy(vars));
     }

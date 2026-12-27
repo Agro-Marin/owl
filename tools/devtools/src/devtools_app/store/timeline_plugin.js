@@ -29,13 +29,22 @@ export class TimelinePlugin extends Plugin {
     }
   }
 
-  async toggleRecording() {
-    const frame = this._store.activeFrame();
+  async stop() {
     if (this.recording()) {
-      await evalFunctionInWindow("stopTimeline", [], frame);
       this.recording.set(false);
+      await evalFunctionInWindow("stopTimeline", [], this._store.activeFrame());
+    }
+  }
+
+  async toggleRecording() {
+    if (this.recording()) {
+      await this.stop();
     } else {
-      const started = await evalFunctionInWindow("startTimeline", [[...this.selected()]], frame);
+      const started = await evalFunctionInWindow(
+        "startTimeline",
+        [[...this.selected()]],
+        this._store.activeFrame()
+      );
       this.recording.set(Boolean(started));
     }
   }
@@ -45,8 +54,13 @@ export class TimelinePlugin extends Plugin {
   }
 
   load(batch) {
+    if (!Array.isArray(batch)) {
+      return;
+    }
     const events = this.events();
-    events.push(...batch);
+    for (const event of batch.slice(-MAX_EVENTS)) {
+      events.push(event);
+    }
     if (events.length > MAX_EVENTS) {
       events.splice(0, events.length - MAX_EVENTS);
     }

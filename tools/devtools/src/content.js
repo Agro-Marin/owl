@@ -4,7 +4,7 @@ import { IS_FIREFOX, browserInstance } from "./utils";
 window.addEventListener(
   "message",
   function (event) {
-    if (event.data.type && event.data.source === "owl-devtools") {
+    if (event.data?.type && event.data.source === "owl-devtools") {
       try {
         browserInstance.runtime.sendMessage(
           event.data.data

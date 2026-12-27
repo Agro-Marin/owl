@@ -16,31 +16,9 @@ export class ProfilerPlugin extends Plugin {
   }
 
   buildEventsTree() {
-    let tree = [];
+    const tree = [];
     for (const event of this.events()) {
-      let eventNode = Object.assign({}, event);
-      eventNode.children = [];
-      eventNode.toggled = true;
-      if (!eventNode.origin) {
-        eventNode.depth = 0;
-        tree.push(eventNode);
-      } else {
-        for (let i = tree.length - 1; i >= 0; i--) {
-          if (arraysEqual(eventNode.origin.path, tree[i].path)) {
-            const relativePath = eventNode.path.slice(
-              tree[i].path.length,
-              eventNode.path.length - 1
-            );
-            let parent = tree[i];
-            for (const key of relativePath) {
-              parent = parent.children.find((child) => child.key === key);
-            }
-            eventNode.depth = parent.depth + 1;
-            parent.children.push(eventNode);
-            break;
-          }
-        }
-      }
+      insertInTree(tree, event);
     }
     this.eventsTree.set(proxy(tree));
   }
@@ -76,7 +54,7 @@ export class ProfilerPlugin extends Plugin {
   }
 
   _loadEvents(events) {
-    if (!Array.isArray(events)) {
+    if (!Array.isArray(events) || !events.length) {
       return;
     }
     events = [...events].sort((a, b) => a.id - b.id);
@@ -100,45 +78,18 @@ export class ProfilerPlugin extends Plugin {
       if (!event.type.includes("render")) {
         const evts = this.events();
         for (let i = evts.length - 1; i >= 0; i--) {
-          if (!evts[i].origin && event.path.join("/").includes(evts[i].path.join("/"))) {
+          if (!evts[i].origin && isPathPrefix(evts[i].path, event.path)) {
             event.origin = toRaw(evts[i]);
             break;
           }
-          if (evts[i].origin && event.path.join("/").includes(evts[i].origin.path.join("/"))) {
+          if (evts[i].origin && isPathPrefix(evts[i].origin.path, event.path)) {
             event.origin = toRaw(evts[i].origin);
             break;
           }
         }
       }
       if (this.eventsTreeView()) {
-        let eventNode = Object.assign({}, event);
-        eventNode.children = [];
-        eventNode.toggled = true;
-        if (!eventNode.origin) {
-          eventNode.depth = 0;
-          this.eventsTree().push(eventNode);
-        } else {
-          const tree = this.eventsTree();
-          for (let i = tree.length - 1; i >= 0; i--) {
-            if (eventNode.origin.path.join("/") === tree[i].path.join("/")) {
-              const relativePath = eventNode.path.slice(
-                tree[i].path.length,
-                eventNode.path.length - 1
-              );
-              let parent = tree[i];
-              for (const key of relativePath) {
-                const found = parent.children.find((child) => child.key === key);
-                if (!found) {
-                  break;
-                }
-                parent = found;
-              }
-              eventNode.depth = parent.depth + 1;
-              parent.children.push(eventNode);
-              break;
-            }
-          }
-        }
+        insertInTree(this.eventsTree(), event);
       }
       this._addEventSorted(event);
     }
@@ -203,11 +154,31 @@ function isObjectWithShape(obj, shape) {
   );
 }
 
-function arraysEqual(arr1, arr2) {
-  if (arr1.length !== arr2.length) {
-    return false;
+function isPathPrefix(prefix, path) {
+  return prefix.length <= path.length && prefix.every((key, i) => key === path[i]);
+}
+
+function insertInTree(tree, event) {
+  const node = { ...event, children: [], toggled: true, depth: 0 };
+  if (!node.origin) {
+    tree.push(node);
+    return;
   }
-  return arr1.every((val, i) => val === arr2[i]);
+  const { path } = node.origin;
+  const root = tree.findLast((n) => n.path.length === path.length && isPathPrefix(path, n.path));
+  if (!root) {
+    return;
+  }
+  let parent = root;
+  for (const key of node.path.slice(path.length, -1)) {
+    const child = parent.children.find((c) => c.key === key);
+    if (!child) {
+      break;
+    }
+    parent = child;
+  }
+  node.depth = parent.depth + 1;
+  parent.children.push(node);
 }
 
 function expandNodes(node) {

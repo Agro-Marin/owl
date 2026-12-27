@@ -71,6 +71,7 @@ declare global {
 import type { MountTarget } from "./blockdom";
 
 interface Root<T extends ComponentConstructor> {
+  readonly node: ComponentNode | undefined;
   promise: Promise<InstanceType<T>>;
   readonly prepared: boolean;
   readonly destroyed: boolean;
@@ -149,7 +150,7 @@ export class App extends TemplateSet {
     }
     const props = config.props || {};
     const { promise, resolve, reject } = Promise.withResolvers<InstanceType<T>>();
-    let node: ComponentNode;
+    let node!: ComponentNode;
     let error: any = null;
     const subConfig = config as SubRootConfig<GetProps<InstanceType<T>>>;
     try {
@@ -236,7 +237,8 @@ export class App extends TemplateSet {
       return promise;
     };
 
-    const root = {
+    const root: Root<T> = {
+      node,
       get prepared() {
         return hasMounted || (fiber ? fiber.counter === 0 && !fibersInError.has(fiber) : false);
       },

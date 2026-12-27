@@ -31,6 +31,7 @@
       iFrameObserver.observe(document.body, { subtree: true, childList: true });
       this.patchAppsSetMethods();
       this.recordEvents = false;
+      this.inFlush = false;
       this.traceRenderings = false;
       this.traceSubscriptions = false;
       this.requestedFrame = false;
@@ -46,7 +47,7 @@
               return "null";
             }
             if (asConstructorName) {
-              return value.constructor.name;
+              return constructorName(value);
             }
             if (value instanceof Array) {
               return "Array(" + value.length + ")";
@@ -180,24 +181,20 @@
       if (version.startsWith("3")) {
         const nodes = [];
         for (const root of app.roots) {
-          if (root.node) {
-            nodes.push(root.node);
-            continue;
-          }
-          if (this.rootNodes.has(root)) {
-            const node = this.rootNodes.get(root);
-            if (node) {
-              nodes.push(node);
-            }
-          } else {
-            this.rootNodes.set(root, null);
+          if (!this.rootNodes.has(root)) {
+            this.rootNodes.set(root, root.node ?? null);
             root.promise.then(
               (component) => {
                 this.rootNodes.set(root, component.__owl__);
                 window.top.postMessage({ source: "owl-devtools", type: "RefreshApps" });
+                this.postEvents();
               },
               () => {}
             );
+          }
+          const node = this.rootNodes.get(root);
+          if (node) {
+            nodes.push(node);
           }
         }
         return nodes;
@@ -229,18 +226,22 @@
             data: path,
             origin: { frame: self.frame },
           });
-          if (self.recordEvents) {
-            window.top.postMessage({
-              source: "owl-devtools",
-              type: "Event",
-              data: self.eventsBatch,
-            });
-            self.eventsBatch = [];
+          if (self.recordEvents || self.traceRenderings) {
+            self.patchAppMethods();
           }
+          self.postEvents();
         };
         this.devtoolsInit = true;
       }
     }
+
+    postEvents() {
+      if (this.eventsBatch.length) {
+        window.top.postMessage({ source: "owl-devtools", type: "Event", data: this.eventsBatch });
+        this.eventsBatch = [];
+      }
+    }
+
     patchAppsSetMethods() {
       const originalAdd = this.apps.add;
       const originalDelete = this.apps.delete;
@@ -261,32 +262,45 @@
     }
 
     patchAppMethods() {
-      let app;
+      this.patchFiberRender();
+      const [app] = this.apps;
+      if (app) {
+        this.patchSchedulerFlush(app);
+      }
       for (const appItem of this.apps) {
-        if (this.getRoots(appItem).length > 0) {
-          app = appItem;
+        const [node] = this.getRoots(appItem);
+        if (node) {
+          this.patchNodeDestroy(node);
           break;
         }
       }
-      if (!app || this.getRoots(app).length === 0) {
-        return;
-      }
+    }
+
+    patchSchedulerFlush(app) {
+      this.patchSchedulerFlush = () => {};
       const self = this;
       const originalFlush = app.scheduler.constructor.prototype.flush;
-      let inFlush = false;
-      const renderCalledKey = Symbol("owlDevtoolsRenderCalled");
       app.scheduler.constructor.prototype.flush = function () {
-        const wasInFlush = inFlush;
-        inFlush = true;
-        originalFlush.call(this, ...arguments);
-        inFlush = wasInFlush;
+        const wasInFlush = self.inFlush;
+        self.inFlush = true;
+        try {
+          originalFlush.call(this, ...arguments);
+        } finally {
+          self.inFlush = wasInFlush;
+        }
       };
+    }
+
+    patchFiberRender() {
+      this.patchFiberRender = () => {};
+      const self = this;
+      const renderCalledKey = Symbol("owlDevtoolsRenderCalled");
       const originalRender = self.Fiber.prototype.render;
       self.Fiber.prototype.render = function () {
         const id = self.eventId++;
         this[renderCalledKey] = false;
         let flushed = false;
-        if (this instanceof self.RootFiber && inFlush) {
+        if (this instanceof self.RootFiber && self.inFlush) {
           flushed = true;
         }
 
@@ -298,12 +312,15 @@
           const before = performance.now();
           const result = nodeRenderFn.call(this);
           time = performance.now() - before;
-          node.renderFn = nodeRenderFn;
           fiber[renderCalledKey] = true;
           return result;
         };
 
-        originalRender.call(this, ...arguments);
+        try {
+          originalRender.call(this, ...arguments);
+        } finally {
+          node.renderFn = nodeRenderFn;
+        }
         const nodeName = this.node.component?.constructor?.name ?? this.node.name ?? "";
         const didRender = this[renderCalledKey];
         if (didRender && self.traceRenderings && this instanceof self.RootFiber) {
@@ -363,9 +380,14 @@
           }
         }
       };
-      const firstRoot = this.getRoots(app)[0];
-      const originalDestroy = firstRoot.constructor.prototype._destroy;
-      firstRoot.constructor.prototype._destroy = function () {
+    }
+
+    patchNodeDestroy(node) {
+      this.patchNodeDestroy = () => {};
+      const self = this;
+      const prototype = node.constructor.prototype;
+      const originalDestroy = prototype._destroy;
+      prototype._destroy = function () {
         if (self.recordEvents) {
           const path = self.getComponentPath(this);
           const event = {
@@ -444,7 +466,6 @@
     toggleTracing(value) {
       if (value) {
         this.patchAppMethods();
-        this.patchAppMethods = () => {};
       }
       this.traceRenderings = value;
       return this.traceRenderings;
@@ -469,7 +490,6 @@
     toggleEventsRecording(value, index) {
       if (value) {
         this.patchAppMethods();
-        this.patchAppMethods = () => {};
       }
       this.recordEvents = value;
       this.eventId = index;
@@ -529,7 +549,9 @@
     getIFrameUrls() {
       let frames = [];
       for (const frame of document.querySelectorAll("iframe")) {
-        frames.push(frame.contentDocument.location.href);
+        if (frame.contentDocument) {
+          frames.push(frame.contentDocument.location.href);
+        }
       }
       return frames;
     }
@@ -631,11 +653,17 @@
 
       const detailsBox = document.createElement("div");
       detailsBox.className = "owl-devtools-detailsBox";
-      detailsBox.innerHTML = `
-      <div style="color: #ffc107; display: inline;">${name} </div><div style="color: white; display: inline;">${width.toFixed(
-        2
-      )}px x ${height.toFixed(2)}px</div>
-      `;
+      for (const [color, content] of [
+        ["#ffc107", `${name} `],
+        ["white", `${width.toFixed(2)}px x ${height.toFixed(2)}px`],
+      ]) {
+        const part = document.createElement("div");
+        part.style.color = color;
+        part.style.display = "inline";
+        part.style.whiteSpace = "pre";
+        part.textContent = content;
+        detailsBox.appendChild(part);
+      }
       detailsBox.style.position = "fixed";
       detailsBox.style.backgroundColor = "black";
       detailsBox.style.padding = "5px";
@@ -731,6 +759,9 @@
         return obj;
       }
       for (const key of path) {
+        if (obj === null || obj === undefined) {
+          return "Exception: nothing at this path";
+        }
         switch (key.type) {
           case "prototype":
             obj = Object.getPrototypeOf(obj);
@@ -757,7 +788,7 @@
             break;
           case "signal":
           case "computed":
-            obj = obj[key.value]();
+            obj = this.readReactiveValue(obj[key.value]);
             break;
           case "proxy":
             obj = obj[key.value];
@@ -827,6 +858,38 @@
     isReactiveProxy(obj) {
       if (typeof obj !== "object" || obj === null) return false;
       return this.toRaw(obj) !== obj;
+    }
+
+    classifyValue(value) {
+      if (value === null) {
+        return { contentType: "object", hasChildren: false };
+      }
+      if (value instanceof Map) {
+        return { contentType: "map", hasChildren: true };
+      }
+      if (value instanceof Set) {
+        return { contentType: "set", hasChildren: true };
+      }
+      if (Array.isArray(value)) {
+        return { contentType: "array", hasChildren: value.length > 0 };
+      }
+      if (typeof value === "function") {
+        return { contentType: "function", hasChildren: true };
+      }
+      if (typeof value === "object") {
+        const hasChildren =
+          Reflect.ownKeys(value).length > 0 || constructorName(value) !== "Object";
+        return { contentType: "object", hasChildren };
+      }
+      return { contentType: typeof value, hasChildren: false };
+    }
+
+    readReactiveValue(read) {
+      try {
+        return this.toRaw(read());
+      } catch (e) {
+        return "Exception: " + String(e);
+      }
     }
 
     serializeObjectChild(parentObj, key, depth, type, path, oldBranch, oldTree) {
@@ -905,44 +968,11 @@
           break;
       }
       if (!child.contentType) {
-        if (obj === null) {
-          child.content = "null";
-          child.contentType = "object";
-          child.hasChildren = false;
-        } else if (obj === undefined) {
-          child.content = "undefined";
-          child.contentType = "undefined";
-          child.hasChildren = false;
+        if (obj === null || obj === undefined) {
+          Object.assign(child, this.classifyValue(obj), { content: String(obj) });
         } else {
           obj = this.toRaw(obj);
-          switch (true) {
-            case obj instanceof Map:
-              child.contentType = "map";
-              child.hasChildren = true;
-              break;
-            case obj instanceof Set:
-              child.contentType = "set";
-              child.hasChildren = true;
-              break;
-            case obj.constructor?.name === "Array":
-              child.contentType = "array";
-              child.hasChildren = obj.length > 0;
-              break;
-            case typeof obj === "function":
-              child.contentType = "function";
-              child.hasChildren = true;
-              break;
-            case typeof obj === "object":
-              child.contentType = "object";
-              child.hasChildren =
-                Object.keys(obj).length > 0 ||
-                Object.getOwnPropertySymbols(obj).length > 0 ||
-                obj.constructor.name !== "Object";
-              break;
-            default:
-              child.contentType = typeof obj;
-              child.hasChildren = false;
-          }
+          Object.assign(child, this.classifyValue(obj));
           if (key.type === "set entry") {
             child.content = this.serializer.serializeItem(obj, true);
           } else {
@@ -1004,7 +1034,7 @@
       depth = depth + 1;
       let obj = this.getObjectProperty(path);
       let oldBranch = oldTree && this.getObjectInOldTree(oldTree, path, objType);
-      if (!obj) {
+      if (!obj || (typeof obj !== "object" && typeof obj !== "function")) {
         return [];
       }
       let index = 0;
@@ -1244,20 +1274,15 @@
       if (!path) {
         path = this.getElementPath($0);
       }
-      component.path = path;
       let node = this.getComponentNode(path);
       if (!node) {
-        for (const app of this.apps) {
-          const roots = this.getRoots(app);
-          if (roots.length > 0) {
-            node = roots[0];
-            break;
-          }
-        }
+        path = this.getElementPath(null);
+        node = this.getComponentNode(path);
       }
       if (!node) {
         return null;
       }
+      component.path = path;
       const isApp = path.length === 1;
       if (isApp) {
         component.version = this.getAppVersion(node);
@@ -1371,7 +1396,7 @@
           0,
           "env",
           envPath,
-          oldTree?.env[component.env.children.length],
+          oldTree?.env.children[component.env.children.length],
           oldTree
         );
         component.env.children.push(envPrototype);
@@ -1434,7 +1459,7 @@
         0,
         "instance",
         instancePath,
-        oldTree?.instance[component.instance.children.length],
+        oldTree?.instance.children[component.instance.children.length],
         oldTree
       );
       component.instance.children.push(instancePrototype);
@@ -1452,10 +1477,10 @@
             let pathType, reactiveValue;
             if (this.isSignal(val)) {
               pathType = "signal";
-              reactiveValue = this.toRaw(val());
+              reactiveValue = this.readReactiveValue(val);
             } else if (this.isComputed(val)) {
               pathType = "computed";
-              reactiveValue = this.toRaw(val());
+              reactiveValue = this.readReactiveValue(val);
             } else if (this.isReactiveProxy(val)) {
               pathType = "proxy";
               reactiveValue = this.toRaw(val);
@@ -1464,31 +1489,7 @@
             }
             const childIndex = component.reactiveValues.children.length;
             const reactivePath = [...instancePath, { type: pathType, value: key, childIndex }];
-            let contentType, hasChildren;
-            if (reactiveValue === null || reactiveValue === undefined) {
-              contentType = reactiveValue === null ? "object" : "undefined";
-              hasChildren = false;
-            } else if (reactiveValue instanceof Map) {
-              contentType = "map";
-              hasChildren = true;
-            } else if (reactiveValue instanceof Set) {
-              contentType = "set";
-              hasChildren = true;
-            } else if (Array.isArray(reactiveValue)) {
-              contentType = "array";
-              hasChildren = reactiveValue.length > 0;
-            } else if (typeof reactiveValue === "function") {
-              contentType = "function";
-              hasChildren = true;
-            } else if (typeof reactiveValue === "object") {
-              contentType = "object";
-              hasChildren =
-                Object.keys(reactiveValue).length > 0 ||
-                Object.getOwnPropertySymbols(reactiveValue).length > 0;
-            } else {
-              contentType = typeof reactiveValue;
-              hasChildren = false;
-            }
+            const { contentType, hasChildren } = this.classifyValue(reactiveValue);
             const oldBranch = oldTree?.reactiveValues?.children[childIndex];
             const reactiveNode = {
               name: `${typeof key === "symbol" ? key.toString() : key} (${pathType[0].toUpperCase() + pathType.slice(1)})`,
@@ -1498,9 +1499,7 @@
               contentType,
               content:
                 reactiveValue == null
-                  ? reactiveValue === null
-                    ? "null"
-                    : "undefined"
+                  ? String(reactiveValue)
                   : this.serializer.serializeContent(reactiveValue, contentType),
               hasChildren,
               path: reactivePath,
@@ -1626,44 +1625,14 @@
     }
     loadGetterContent(getter) {
       let obj = this.getObjectProperty(getter.path);
-      if (obj == null) {
-        if (typeof obj === "undefined") {
-          getter.content = "undefined";
-          getter.contentType = "undefined";
-        } else {
-          getter.content = "null";
-          getter.contentType = "object";
-        }
-        getter.hasChildren = false;
-      } else {
+      if (obj !== null && obj !== undefined) {
         obj = this.toRaw(obj);
-        switch (true) {
-          case obj instanceof Map:
-            getter.contentType = "map";
-            getter.hasChildren = obj.size > 0;
-            break;
-          case obj instanceof Set:
-            getter.contentType = "set";
-            getter.hasChildren = obj.size > 0;
-            break;
-          case obj instanceof Array:
-            getter.contentType = "array";
-            getter.hasChildren = obj.length > 0;
-            break;
-          case typeof obj === "function":
-            getter.contentType = "function";
-            getter.hasChildren = Reflect.ownKeys(obj).length > 0;
-            break;
-          case obj instanceof Object:
-            getter.contentType = "object";
-            getter.hasChildren = Reflect.ownKeys(obj).length > 0;
-            break;
-          default:
-            getter.contentType = typeof obj;
-            getter.hasChildren = false;
-        }
-        getter.content = this.serializer.serializeContent(obj, getter.contentType);
       }
+      Object.assign(getter, this.classifyValue(obj));
+      getter.content =
+        obj === null || obj === undefined
+          ? String(obj)
+          : this.serializer.serializeContent(obj, getter.contentType);
       return getter;
     }
     getDOMElementsRecursive(node) {
@@ -1694,7 +1663,7 @@
     }
     highlightComponent(path) {
       if (path.length === 1) {
-        path.push("0");
+        path = [...path, "0"];
       }
       let component = this.getComponentNode(path);
       if (!component) {
@@ -1871,7 +1840,7 @@
         const childPathString = child.path.join("/");
         if (childPathString === inspectedPathString) {
           child.selected = true;
-        } else if (childPathString.includes(inspectedPathString)) {
+        } else if (childPathString.startsWith(inspectedPathString + "/")) {
           child.highlighted = true;
         }
         child.children = this.fillTree(appChild, child, inspectedPathString, oldChild);
@@ -2089,6 +2058,10 @@
     }
   }
 
+  function constructorName(value) {
+    return value.constructor?.name ?? "Object";
+  }
+
   function compareKeys(a, b) {
     const isSymbolA = typeof a === "symbol";
     const isSymbolB = typeof b === "symbol";
@@ -2148,7 +2121,10 @@
   window.addEventListener(
     "message",
     function (event) {
-      if (event.data.source === "owl-devtools-background" && event.data.type === "checkOwlStatus") {
+      if (
+        event.data?.source === "owl-devtools-background" &&
+        event.data.type === "checkOwlStatus"
+      ) {
         checkOwlStatus();
       }
     },

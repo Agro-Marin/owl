@@ -1,7 +1,8 @@
 import * as esbuild from "esbuild";
 import { execSync } from "child_process";
-import { cpSync, mkdirSync, readFileSync } from "fs";
+import { cpSync, mkdirSync } from "fs";
 import { join, resolve } from "path";
+import { hookAsString } from "./hook_as_string.mjs";
 
 const args = process.argv.slice(2);
 const browser = args.find((a) => a.startsWith("--browser="))?.split("=")[1] || "chrome";
@@ -20,16 +21,6 @@ const templatesPlugin = {
   name: "compiled-templates",
   setup(build) {
     build.onResolve({ filter: /\/assets\/templates\.js$/ }, () => ({ path: resolve(TEMPLATES) }));
-  },
-};
-
-const stringImportPlugin = {
-  name: "string-import",
-  setup(build) {
-    build.onLoad({ filter: /owl_devtools_global_hook\.js$/ }, async (args) => {
-      const text = readFileSync(args.path, "utf-8");
-      return { contents: `export default ${JSON.stringify(text)}`, loader: "js" };
-    });
   },
 };
 
@@ -52,7 +43,7 @@ await Promise.all(
       bundle: true,
       format: "esm",
       minify: isProduction,
-      plugins: [stringImportPlugin, templatesPlugin],
+      plugins: [hookAsString, templatesPlugin],
       alias: { "@odoo/owl": "./packages/owl/dist/owl.es.js" },
     });
   })

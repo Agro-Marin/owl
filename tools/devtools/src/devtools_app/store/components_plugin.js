@@ -425,25 +425,44 @@ export class ComponentsPlugin extends Plugin {
   }
 
   async observeVariable(path) {
-    this.observedVariables().push({ path: [...path], visible: false });
-    const result = await evalFunctionInWindow(
-      "getObservedVariables",
-      [[...this.observedVariables()]],
-      this._store.activeFrame()
+    this.observedVariables.set(
+      proxy([...toRaw(this.observedVariables()), { path: [...path], visible: false }])
     );
-    this.observedVariables.set(proxy(result));
-    await browserInstance.storage.local.set({
-      observedVariables: toRaw(this.observedVariables()).map((o) => o.path),
-    });
+    await this.refreshObservedVariables();
+    await this._saveObservedVariables();
+  }
+
+  async refreshObservedVariables() {
+    const observed = this.observedVariables();
+    if (!observed.length) {
+      return;
+    }
+    let result;
+    try {
+      result = await evalFunctionInWindow(
+        "getObservedVariables",
+        [observed],
+        this._store.activeFrame()
+      );
+    } catch {
+      return;
+    }
+    if (result && this.observedVariables() === observed) {
+      this.observedVariables.set(proxy(result));
+    }
   }
 
   clearObservedVariable(index) {
-    if (index !== undefined) {
-      this.observedVariables().splice(index, 1);
-    } else {
-      this.observedVariables.set(proxy([]));
-    }
-    browserInstance.storage.local.set({ observedVariables: toRaw(this.observedVariables()) });
+    const kept =
+      index === undefined ? [] : toRaw(this.observedVariables()).filter((_, i) => i !== index);
+    this.observedVariables.set(proxy(kept));
+    this._saveObservedVariables();
+  }
+
+  _saveObservedVariables() {
+    return browserInstance.storage.local.set({
+      observedVariables: toRaw(this.observedVariables()).map((o) => o.path),
+    });
   }
 }
 
