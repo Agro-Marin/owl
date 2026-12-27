@@ -20,6 +20,7 @@ import {
   firstBad,
   groupByAddon,
   hootTestTag,
+  incompleteRun,
   parseRun,
 } from "./odoo_gate_lib.mjs";
 import { checkNodeVersion, defaultOdoo, ROOT, scratchDir, workspaceDir } from "./workspace.mjs";
@@ -28,9 +29,10 @@ import { addOwlWorktree, removeWorktree } from "./worktree.mjs";
 const FILES = ["owl.es.js", "owl.runtime.es.js", "owl.compiler.es.js"];
 const DEFAULT_SUITES = "/web:WebSuite,/web:MobileWebSuite,/mail:MailSuite,/mail:MobileMailSuite";
 const USAGE = `usage:
-  node tools/odoo_gate.mjs [--old <build>] [--new <build>] [--suites <tags>] [--odoo <path>] [--keep]
+  node tools/odoo_gate.mjs [--old <build>] [--new <build>] [--suites <tags>] [--odoo <path>] [--sequential] [--keep]
   node tools/odoo_gate.mjs --bisect <suite tag> --test <HOOT test name> --good <rev> --bad <rev>
-A build is "vendored" (Odoo's web/static/lib/owl), "worktree" (this checkout as it is) or a git revision.`;
+A build is "vendored" (Odoo's web/static/lib/owl), "worktree" (this checkout as it is) or a git revision.
+--sequential runs one build after the other, for half the memory.`;
 
 const { values } = parseArgs({
   options: {
@@ -38,6 +40,7 @@ const { values } = parseArgs({
     new: { type: "string", default: "worktree" },
     suites: { type: "string", default: DEFAULT_SUITES },
     odoo: { type: "string" },
+    sequential: { type: "boolean", default: false },
     keep: { type: "boolean", default: false },
     bisect: { type: "string" },
     test: { type: "string" },
@@ -211,6 +214,13 @@ function printList(title, items) {
   }
 }
 
+async function onBothBuilds(run) {
+  if (values.sequential) {
+    return [await run("old"), await run("new")];
+  }
+  return Promise.all([run("old"), run("new")]);
+}
+
 async function compare() {
   const groups = groupByAddon(
     values.suites
@@ -225,15 +235,12 @@ async function compare() {
   let regressions = 0;
   for (const [addon, tags] of groups) {
     log(`${addon}: installing in two scratch databases`);
-    const [oldDb, newDb] = await Promise.all([
-      createDatabase(trees.old, "old", addon),
-      createDatabase(trees.new, "new", addon),
-    ]);
+    const [oldDb, newDb] = await onBothBuilds((side) => createDatabase(trees[side], side, addon));
+    const dbs = { old: oldDb, new: newDb };
     log(`${addon}: running ${tags.join(", ")} on both builds`);
-    const [before, after] = await Promise.all([
-      runTests(trees.old, oldDb, tags.join(","), join(scratch, `tests-old-${addon}.log`)),
-      runTests(trees.new, newDb, tags.join(","), join(scratch, `tests-new-${addon}.log`)),
-    ]);
+    const [before, after] = await onBothBuilds((side) =>
+      runTests(trees[side], dbs[side], tags.join(","), join(scratch, `tests-${side}-${addon}.log`))
+    );
     for (const [side, result, build] of [
       ["old", before, builds.old],
       ["new", after, builds.new],
@@ -242,6 +249,10 @@ async function compare() {
         throw new Error(
           `${addon} ${side}: the server served build ${result.served}, not ${build.hash}`
         );
+      }
+      const incomplete = incompleteRun(result);
+      if (incomplete) {
+        throw new Error(`${addon} ${side}: ${incomplete}`);
       }
     }
     const difference = compareRuns(before.run, after.run);
@@ -328,6 +339,10 @@ function cleanUp() {
   }
   for (const dir of worktrees) {
     git(odoo, "worktree", "remove", "--force", dir);
+  }
+  if (process.exitCode) {
+    log(`logs kept: ${scratch}`);
+    return;
   }
   rmSync(scratch, { recursive: true, force: true });
 }

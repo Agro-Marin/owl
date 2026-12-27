@@ -6,6 +6,7 @@ import {
   firstBad,
   groupByAddon,
   hootTestTag,
+  incompleteRun,
   parseRun,
 } from "./odoo_gate_lib.mjs";
 import { scratchDir } from "./workspace.mjs";
@@ -42,6 +43,20 @@ test("a run's log gives each HOOT test's outcome per runner, its Python failures
   ]);
   expect([...run.pythonFailures]).toEqual(["MobileWebSuite.test_form"]);
   expect(run.result).toBe("1 failed, 0 error(s) of 2 tests");
+});
+
+test("a run whose server stopped before its result is incomplete, a failed one is not", () => {
+  const cut = parseRun(hoot("WebSuite.test_form", "@web/a", "passed"));
+  expect(incompleteRun({ status: null, run: cut })).toContain("no test result");
+  const failed = parseRun(
+    [
+      hoot("WebSuite.test_form", "@web/a", "failed:"),
+      "x ERROR y: odoo.tests.result: 1 failed, 0 error(s) of 2 tests",
+    ].join("\n")
+  );
+  expect(incompleteRun({ status: 1, run: failed })).toBe(null);
+  const empty = parseRun("x INFO y: odoo.tests.result: 0 failed, 0 error(s) of 0 tests");
+  expect(incompleteRun({ status: 0, run: empty })).toContain("no HOOT test");
 });
 
 test("two runs compare test by test: regressions, fixes, and tests only one side ran", () => {

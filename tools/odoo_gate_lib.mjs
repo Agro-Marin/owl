@@ -44,6 +44,13 @@ export function parseRun(log) {
   return { outcomes, pythonFailures, result };
 }
 
+export function incompleteRun({ status, run }) {
+  if (run.result === null) {
+    return `the server stopped (exit ${status}) with no test result, after ${run.outcomes.size} HOOT outcomes`;
+  }
+  return run.outcomes.size ? null : `no HOOT test ran (${run.result})`;
+}
+
 export function compareRuns(before, after) {
   const regressions = [];
   const fixed = [];
