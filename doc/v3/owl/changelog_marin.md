@@ -1,5 +1,18 @@
 # Changelog of the 3.0-marin fork
 
+## 3.0.0-marin.11 (2026-12-27)
+
+### FIX
+
+- tools odoo_gate, owl package: an incomplete run fails the gate, and npm pack works without a README
+- tools playground, site: a shared readme runs no script, and the server serves only the playground
+- tools devtools, owl-runtime app: details, recording and observed variables of the panel
+- owl-compiler, owl-runtime, owl-core: falsy errors, attributes changed in place, loop flags of custom directives, NaN literals
+
+### REF
+
+- owl: remove code comments
+
 ## 3.0.0-marin.10 (2026-12-11)
 
 ### FIX
